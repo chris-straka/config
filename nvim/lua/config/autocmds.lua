@@ -402,3 +402,7 @@ autocmd('FileType', {
 -- Terminal floats running a TUI with inline images (cz tui): forward its
 -- Kitty graphics commands to Ghostty (see config/kitty_passthrough.lua).
 require('config.kitty_passthrough').setup()
+
+-- 3D models (.glb, .fbx, .blend, ...) open as a rendered picture in the
+-- buffer, never a viewer window (see config/model3d.lua).
+require('config.model3d').setup()

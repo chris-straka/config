@@ -3,7 +3,7 @@
 -- already loaded, else a read-only scratch copy with treesitter colors:
 -- no :edit, so no LSP attach, swap file or buffer-list entry per hover);
 -- a folder shows its entries, and an image image.nvim can render shows
--- the picture. Leaving the tree without opening restores
+-- the picture (a 3D model its render, config/model3d.lua). Leaving the tree without opening restores
 -- the window's own buffer and view; l/Enter/o open for real as before
 -- (the open replaces the preview, which wipes itself).
 local M = {}
@@ -34,6 +34,8 @@ local function usable(win)
   local buf = vim.api.nvim_win_get_buf(win)
   if is_scratch(buf) then return true end
   local ft = vim.bo[buf].filetype
+  -- image_nvim: an opened image or 3D model (nowrite buffers).
+  if ft == 'image_nvim' then return true end
   return vim.bo[buf].buftype == '' and ft ~= 'NvimTree' and ft ~= 'no-neck-pain'
 end
 
@@ -126,10 +128,10 @@ local function dir_buffer(path)
   return buf
 end
 
--- image.nvim, when the path is an image it would render on :edit and
--- it is loaded (needs magick) and enabled; else nil.
+-- image.nvim, when the path is an image it would render on :edit (or
+-- a 3D model) and it is loaded (needs magick) and enabled; else nil.
 local function image_api(path)
-  if not require('config.image').in_buffer(path) then return nil end
+  if not require('config.image').in_buffer(path) and not require('config.model3d').handles(path) then return nil end
   local ok, image = pcall(require, 'image')
   if not ok or not image.is_enabled() then return nil end
   return image
@@ -230,7 +232,19 @@ function M.update()
   if not buf then return end
   state.shown = not is_scratch(buf) and buf or nil
   show(win, buf)
-  if image then render_image(image, path, win, buf) end
+  if not image then return end
+  local model = require('config.model3d')
+  if not model.handles(path) then
+    render_image(image, path, win, buf)
+    return
+  end
+  -- Models render to a PNG first (cached; f3d takes about a second):
+  -- draw it only if the cursor is still on this model.
+  model.render(path, function(png)
+    if not png or not state or state.path ~= path then return end
+    if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= buf then return end
+    render_image(image, png, win, buf)
+  end)
 end
 
 local function schedule()

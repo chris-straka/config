@@ -25,6 +25,10 @@ vim.fn.writefile({ '# inner' }, root .. '/sub/inner.md')
 -- An image image.nvim renders (only when magick is installed).
 local has_magick = vim.fn.executable('magick') == 1
 if has_magick then vim.fn.system({ 'magick', '-size', '40x20', 'xc:red', root .. '/pic.png' }) end
+-- A 3D model, rendered by f3d (only when f3d and the sample are here).
+local fox = vim.env.HOME .. '/Games/_refs/khronos-gltf-samples/Fox.glb'
+local has_model = has_magick and vim.fn.executable('f3d') == 1 and vim.uv.fs_stat(fox) ~= nil
+if has_model then vim.uv.fs_copyfile(fox, root .. '/fox.glb') end
 vim.cmd('cd ' .. vim.fn.fnameescape(root))
 vim.cmd('edit ' .. vim.fn.fnameescape(root .. '/b.txt'))
 local code_win = vim.api.nvim_get_current_win()
@@ -105,6 +109,19 @@ if has_magick then
   vim.api.nvim_set_current_win(code_win)
   check('leaving the tree clears the image', not renders())
   check('leaving after an image hover restores the buffer', shown() == orig_buf)
+  if has_model then
+    require('config.tree').focus(false)
+    vim.wait(300, no)
+    check('found fox.glb', hover('fox.glb'))
+    local m = shown()
+    vim.wait(30000, function() return live ~= nil end, 50)
+    check('model hover is a scratch, not the binary note', vim.b[m].tree_preview == true and vim.api.nvim_buf_get_lines(m, 0, -1, false)[1] == '')
+    check('model hover draws its render in the code window', live ~= nil and live.path:match('%.png$') ~= nil and live.win == code_win and live.buf == m)
+    check('no viewer window: cursor stayed in the tree', api.tree.is_tree_buf())
+    hover('sub')
+    check('moving off the model clears it', live == nil)
+    vim.api.nvim_set_current_win(code_win)
+  end
   image.from_file = from_file
   require('config.tree').focus(false)
   vim.wait(300, no)

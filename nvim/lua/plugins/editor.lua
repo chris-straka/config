@@ -280,8 +280,9 @@ return {
         -- rasterizes a single static page, which breaks multi-page docs.
         -- Images image.nvim hijacks (png/jpg/gif/webp/…) open in a
         -- buffer and render there; svg/tif/tiff still go to the OS
-        -- viewer since no buffer can render them. 3D models open in
-        -- f3d (.blend in Blender): buffers cannot render meshes.
+        -- viewer since no buffer can render them. 3D models open in a
+        -- buffer too, as a render (config/model3d.lua; gx there opens
+        -- f3d or Blender).
         -- Audio opens in the sfx_player popup (mpv backend) instead of
         -- a binary buffer; like the other external opens, the cursor
         -- stays in the tree (buffer opens quit_on_open instead).
@@ -297,10 +298,6 @@ return {
               image.open(path)
               return
             end
-            if require('config.model3d').handles(path) then
-              require('config.model3d').open(path)
-              return
-            end
             if require('config.audio').handles(path) then
               require('config.audio').open(path)
               return
@@ -309,7 +306,7 @@ return {
           open_file_centered()
         end
         -- l and o: folders expand (never re-root); files open and jump
-        -- in, except PDFs/models/audio/unrenderable images which open
+        -- in, except PDFs/audio/unrenderable images which open
         -- externally while the cursor stays in the tree.
         local function expand_or_open() open_file_or_external(api.tree.get_node_under_cursor()) end
         -- Space matches l/o, except renderable images preview instead:
