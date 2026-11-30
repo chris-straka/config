@@ -22,6 +22,9 @@ vim.fn.mkdir(root .. '/sub', 'p')
 vim.fn.writefile({ 'local x = 1', 'return x' }, root .. '/a.lua')
 vim.fn.writefile({ 'bee' }, root .. '/b.txt')
 vim.fn.writefile({ '# inner' }, root .. '/sub/inner.md')
+-- An image image.nvim renders (only when magick is installed).
+local has_magick = vim.fn.executable('magick') == 1
+if has_magick then vim.fn.system({ 'magick', '-size', '40x20', 'xc:red', root .. '/pic.png' }) end
 vim.cmd('cd ' .. vim.fn.fnameescape(root))
 vim.cmd('edit ' .. vim.fn.fnameescape(root .. '/b.txt'))
 local code_win = vim.api.nvim_get_current_win()
@@ -70,6 +73,42 @@ local d = shown()
 check('previous scratch was wiped', not vim.api.nvim_buf_is_valid(a))
 local dl = vim.api.nvim_buf_get_lines(d, 0, -1, false)
 check('folder hover lists its entries', vim.b[d].tree_preview == true and vim.tbl_contains(dl, '  inner.md'))
+
+if has_magick then
+  -- Headless has no terminal size, so image.nvim never draws: spy on
+  -- the render it is asked for and on its clear instead.
+  local image = require('image')
+  local from_file, live = image.from_file, nil
+  image.from_file = function(path, opts)
+    local img = from_file(path, opts)
+    if img then
+      live = { img = img, path = path, win = opts.window, buf = opts.buffer }
+      local clear = img.clear
+      img.clear = function(self, ...)
+        if live and live.img == self then live = nil end
+        return clear(self, ...)
+      end
+    end
+    return img
+  end
+  local function renders()
+    return live ~= nil and live.path == root .. '/pic.png' and live.win == code_win and live.buf == shown()
+  end
+  check('found pic.png', hover('pic.png'))
+  local p = shown()
+  check('image hover is a scratch, not the binary note', vim.b[p].tree_preview == true and vim.api.nvim_buf_get_lines(p, 0, -1, false)[1] == '')
+  check('image hover renders the picture in the code window', renders())
+  check('cursor stayed in the tree after an image hover', api.tree.is_tree_buf())
+  hover('sub')
+  check('moving off the image clears it', not renders())
+  hover('pic.png')
+  vim.api.nvim_set_current_win(code_win)
+  check('leaving the tree clears the image', not renders())
+  check('leaving after an image hover restores the buffer', shown() == orig_buf)
+  image.from_file = from_file
+  require('config.tree').focus(false)
+  vim.wait(300, no)
+end
 
 check('found b.txt', hover('b.txt'))
 check('hovering the original file shows the real buffer', shown() == orig_buf)

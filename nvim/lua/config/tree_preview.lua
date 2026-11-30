@@ -2,7 +2,8 @@
 -- it. A file under the cursor shows in that window (its live buffer when
 -- already loaded, else a read-only scratch copy with treesitter colors:
 -- no :edit, so no LSP attach, swap file or buffer-list entry per hover);
--- a folder shows its entries. Leaving the tree without opening restores
+-- a folder shows its entries, and an image image.nvim can render shows
+-- the picture. Leaving the tree without opening restores
 -- the window's own buffer and view; l/Enter/o open for real as before
 -- (the open replaces the preview, which wipes itself).
 local M = {}
@@ -19,6 +20,8 @@ local timer = nil
 -- Per hover session: the window being borrowed, what it showed before,
 -- and the scratch buffer currently in it (nil while showing a real one).
 local state = nil
+-- The image.nvim render in the borrowed window, while an image is hovered.
+local image_render = nil
 
 local function is_scratch(buf) return vim.b[buf].tree_preview == true end
 
@@ -123,6 +126,28 @@ local function dir_buffer(path)
   return buf
 end
 
+-- image.nvim, when the path is an image it would render on :edit and
+-- it is loaded (needs magick) and enabled; else nil.
+local function image_api(path)
+  if not require('config.image').in_buffer(path) then return nil end
+  local ok, image = pcall(require, 'image')
+  if not ok or not image.is_enabled() then return nil end
+  return image
+end
+
+local function clear_image()
+  local img = image_render
+  image_render = nil
+  if img then pcall(img.clear, img) end
+end
+
+local function render_image(image, path, win, buf)
+  local ok, img = pcall(image.from_file, path, { window = win, buffer = buf, x = 0, y = 0 })
+  if not ok or not img then return end
+  image_render = img
+  pcall(img.render, img)
+end
+
 local function show(win, buf)
   vim.api.nvim_win_set_buf(win, buf)
   vim.api.nvim_win_set_cursor(win, { 1, 0 })
@@ -133,6 +158,7 @@ end
 -- :edit replaces it), so it must stay cheap and never error.
 function M.restore()
   if timer then timer:stop() end
+  clear_image()
   local s = state
   state = nil
   if not s or not vim.api.nvim_win_is_valid(s.win) then return end
@@ -178,6 +204,7 @@ function M.update()
     }
   end
   state.path = path
+  clear_image()
   if not path then
     M.restore()
     return
@@ -191,17 +218,19 @@ function M.update()
     state.shown = real
     return
   end
-  local buf
+  local buf, image
   if real ~= -1 and vim.api.nvim_buf_is_loaded(real) and vim.bo[real].buftype == '' then
     buf = real
   elseif node.type == 'directory' then
     buf = dir_buffer(path)
   elseif node.type == 'file' or node.type == 'link' then
-    buf = file_buffer(path)
+    image = image_api(path)
+    buf = image and new_scratch({ '' }) or file_buffer(path)
   end
   if not buf then return end
   state.shown = not is_scratch(buf) and buf or nil
   show(win, buf)
+  if image then render_image(image, path, win, buf) end
 end
 
 local function schedule()
