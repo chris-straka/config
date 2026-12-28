@@ -808,14 +808,12 @@ check(
 )
 -- The launcher tree opens clean: dotfiles hidden until H reveals them.
 check('tree hides dotfiles until H', editor_src:find('dotfiles = true', 1, true) ~= nil)
--- Tree width 40, Java tabs 60; the tree opens at the default so pads
--- never follow a resize snap.
+-- One tree width per project, whatever filetype is open (behaviour is
+-- covered by tests/tree_width.lua).
 check(
-  'tree width 40, java 60',
-  autocmds_src:find('local width = 40', 1, true) ~= nil
-    and autocmds_src:find('width = 60', 1, true) ~= nil
-    and autocmds_src:find("filetype == 'java'", 1, true) ~= nil
-    and editor_src:find('view = { width = 40 }', 1, true) ~= nil
+  'tree width is per project, not per filetype',
+  autocmds_src:find('NvimTreeResize', 1, true) == nil
+    and editor_src:find("require('config.tree_width').width()", 1, true) ~= nil
 )
 -- Settles run synchronously once teardown/setup is complete (a lone scan
 -- consumes the change signal, leaving stale pads stuck; a rebuild on a

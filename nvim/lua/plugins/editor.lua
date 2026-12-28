@@ -228,10 +228,9 @@ return {
       -- Tree follows the working directory, so it always shows the
       -- current tab's project (one Ghostty tab = one project).
       sync_root_with_cwd = true,
-      -- Opens at the default width (TreeWidthByFiletype takes Java tabs
-      -- to 50 on BufEnter); opening wider first snaps narrower a beat
-      -- later as the pads follow.
-      view = { width = 40 },
+      -- One fixed width per project, grown when a name does not fit and
+      -- remembered (config/tree_width.lua).
+      view = { width = function() return require('config.tree_width').width() end },
       -- Gitignored nodes stay visible (game repos keep local-only
       -- reference binaries next to committed art): the Jobs repo also
       -- gitignores its applications/ folder (privacy), still exempted
@@ -368,6 +367,7 @@ return {
     config = function(_, opts)
       require('nvim-tree').setup(opts)
       require('config.tree').keep_windows_on_remove()
+      require('config.tree_width').setup_tree()
     end,
   },
   {

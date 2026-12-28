@@ -82,9 +82,10 @@ function M.peek(find)
   end
 end
 
--- Center width follows the tree: full width for plain editing, narrower
--- while the tree is open so both pads survive on a 250-column screen
--- (at full width the plugin's own math closes the right pad). Applied on
+-- Center width follows the tree when the code is split into columns: full
+-- width for plain editing, narrower while the tree is open so the pads
+-- survive. A single code window keeps its full width and place instead
+-- (the tree sits in the gutter, see config/tree_width.lua). Applied on
 -- every transition, enabled or not, so a later <leader>z re-enable picks
 -- up the width that matches the visible layout.
 -- config/local.lua can narrow both for a smaller screen.

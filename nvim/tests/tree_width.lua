@@ -1,0 +1,89 @@
+-- The tree keeps one width per project, grows when a name does not fit,
+-- remembers it, and takes its columns from the gutter so code stays put.
+-- Needs the real plugins. Run from an empty scratch dir:
+--   nvim --headless --cmd "set columns=250" --cmd "set lines=60" -c "luafile ~/.config/nvim/tests/tree_width.lua"
+local failures = 0
+local function check(name, ok, got)
+  if not ok then failures = failures + 1 end
+  print((ok and 'PASS: ' or 'FAIL: ') .. name .. ((ok or got == nil) and '' or ' (got ' .. vim.inspect(got) .. ')') .. '\n')
+end
+local function settle() vim.wait(500, function() return false end) end
+
+local base = vim.fn.tempname()
+vim.g.tree_width_file = base .. '/widths.json'
+local long = 'AVeryLongJavaClassNameThatNeedsMoreThanForty.java'
+for _, p in ipairs({ 'one/.git', 'one/deep', 'two/.git' }) do
+  vim.fn.mkdir(base .. '/' .. p, 'p')
+end
+for _, f in ipairs({ 'one/Short.java', 'one/deep/' .. long, 'two/a.txt' }) do
+  vim.fn.writefile({ 'x' }, base .. '/' .. f)
+end
+base = vim.uv.fs_realpath(base)
+
+vim.wait(15000, function()
+  local ok, state = pcall(require, 'no-neck-pain.state')
+  return ok and state.enabled
+end)
+settle()
+local tree = require('config.tree')
+local api = require('nvim-tree.api')
+if api.tree.is_visible() then tree.peek(false) end
+vim.cmd('tcd ' .. base .. '/one')
+vim.cmd('edit ' .. base .. '/one/Short.java')
+settle()
+
+local code = vim.api.nvim_get_current_win()
+local function place() return { vim.api.nvim_win_get_position(code)[2], vim.api.nvim_win_get_width(code) } end
+local function width() return vim.api.nvim_win_get_width(api.tree.winid()) end
+local home = place()
+
+tree.focus(false)
+settle()
+check('opens at 40 with a Java file showing', width() == 40, width())
+check('opening leaves the code in place', vim.deep_equal(place(), home), { home, place() })
+
+api.tree.expand_all()
+settle()
+local grown = width()
+local fits = true
+for _, l in ipairs(vim.api.nvim_buf_get_lines(0, 1, -1, false)) do
+  if vim.fn.strdisplaywidth(l) + vim.fn.getwininfo(api.tree.winid())[1].textoff > grown then fits = false end
+end
+check('grows until every name fits', grown > 40 and fits, grown)
+check('growing leaves the code in place', vim.deep_equal(place(), home), { home, place() })
+check('focus stays in the tree', api.tree.is_tree_buf())
+
+api.tree.collapse_all()
+settle()
+check('collapsing keeps the grown width', width() == grown, width())
+tree.focus(false)
+settle()
+check('closing leaves the code in place', vim.deep_equal(place(), home), { home, place() })
+tree.focus(false)
+settle()
+check('reopening keeps the grown width', width() == grown, width())
+
+tree.change_root(base .. '/two')
+settle()
+check('another project has its own width', width() == 40, width())
+tree.change_root(base .. '/one/deep')
+settle()
+check('a subfolder uses its project width', width() == grown, width())
+
+local saved = vim.json.decode(table.concat(vim.fn.readfile(vim.g.tree_width_file), '\n'))
+check('width is saved for the project', saved[base .. '/one'] == grown, saved)
+-- A fresh module stands in for the next nvim.
+package.loaded['config.tree_width'] = nil
+check('the next nvim starts at the saved width', require('config.tree_width').width() == grown)
+
+-- One absurd name stops at the gutter.
+vim.fn.writefile({ 'x' }, base .. '/one/' .. ('x'):rep(120))
+tree.change_root(base .. '/one')
+api.tree.reload()
+settle()
+check('growth stops inside the gutter', width() == 63, width())
+check('code still in place at the limit', vim.deep_equal(place(), home), { home, place() })
+
+vim.fn.delete(base, 'rf')
+print(failures == 0 and 'ALL PASS' or (failures .. ' FAILED'))
+vim.cmd(failures == 0 and 'qa!' or 'cq!')

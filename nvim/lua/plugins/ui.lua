@@ -107,6 +107,9 @@ return {
     },
     opts = {
       width = vim.g.center_width or 120,
+      -- The real minimum (10) lives in config/tree_width.lua, which keeps
+      -- the thin pad left beside the file tree.
+      minSideBufferWidth = 0,
       autocmds = {
         enableOnVimEnter = 'safe',
         enableOnTabEnter = true,
@@ -121,6 +124,8 @@ return {
       -- Overseer sidebar counts as a sidebar (not a second main window),
       -- so <leader>ot no longer takes the gutters away.
       require('config.nnp_guard').register_overseer()
+      -- The file tree takes its columns from the left gutter.
+      require('config.tree_width').setup_pads()
       -- Guard the WinEnter/WinClosed -> debounce -> init chain two ways. The
       -- debounced init can land after the tab is torn down (e.g. a tree
       -- toggle from <D-e>), where upstream hard-errors
