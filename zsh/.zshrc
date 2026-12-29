@@ -14,6 +14,9 @@ HISTSIZE=50000
 SAVEHIST=50000
 setopt append_history share_history hist_ignore_all_dups hist_reduce_blanks
 
+# Keep emacs-style keys (Ctrl+A/E): zsh picks vi mode when EDITOR contains "vi".
+bindkey -e
+
 # completion: cache + case-insensitive matching (built-in, no plugins needed)
 zstyle ':completion:*' use-cache on
 zstyle ':completion:*' cache-path "$HOME/.zsh_cache"
