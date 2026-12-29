@@ -8,6 +8,11 @@
 # always misfire. Plain `go install <pkg>` in any shell lands here too.
 export PATH="$HOME/go/bin:$PATH"
 
+# Algs practice commands in Ghostty and Neovim terminals.
+if [[ -d "$HOME/Algs/bin" && ":$PATH:" != *":$HOME/Algs/bin:"* ]]; then
+  export PATH="$PATH:$HOME/Algs/bin"
+fi
+
 # history: large, shared across sessions, no dupes
 HISTFILE="$HOME/.zsh_history"
 HISTSIZE=50000
