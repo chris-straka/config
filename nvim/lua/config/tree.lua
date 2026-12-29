@@ -89,7 +89,7 @@ end
 -- every transition, enabled or not, so a later <leader>z re-enable picks
 -- up the width that matches the visible layout.
 -- config/local.lua can narrow both for a smaller screen.
-local CENTER_FULL = vim.g.center_width or 120
+local CENTER_FULL = require('config.tree_width').center_width
 local CENTER_TREE = vim.g.center_width_tree or 100
 
 local function set_center_width(w)

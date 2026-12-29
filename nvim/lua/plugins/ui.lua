@@ -83,8 +83,7 @@ return {
   },
   -- Center the buffer with side padding so the file tree stops
   -- moonlighting as a spacer: on by default ('safe' waits out the
-  -- startup tree), <leader>z toggles (the plugin's own suggested key),
-  -- text width 120.
+  -- startup tree), <leader>z toggles (the plugin's own suggested key).
   {
     'shortcuts/no-neck-pain.nvim',
     -- Pinned: nnp_guard pokes this version's internals (see below).
@@ -98,8 +97,8 @@ return {
       { '<leader>z', '<cmd>NoNeckPain<cr>', desc = 'Center buffer' },
     },
     opts = {
-      width = vim.g.center_width or 120,
-      -- The real minimum (10) lives in config/tree_width.lua, which keeps
+      width = require('config.tree_width').center_width,
+      -- The minimum lives in config/tree_width.lua, which keeps
       -- the thin pad left beside the file tree.
       minSideBufferWidth = 0,
       autocmds = {

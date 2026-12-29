@@ -9,11 +9,15 @@
 -- the code shifts by the difference only.
 local M = {}
 
+-- Use the same target at startup, after tree toggles and for tree sizing.
+-- At 153 columns this leaves eight columns of padding on each side.
+M.center_width = vim.g.center_width or 136
+
 local BASE = 40
--- Pads this narrow are dropped (no-neck-pain's own default). Enforced
+-- Drop pads of five columns or less on narrower screens. Enforced
 -- here instead of in its config, because the sliver of gutter left
 -- beside the tree must stay, however thin, for the code to stay put.
-local MIN_PAD = 10
+local MIN_PAD = 5
 
 local widths = {} ---@type table<string, integer>
 
@@ -55,7 +59,7 @@ local function project()
 end
 
 -- Width of one gutter with the tree closed.
-local function gutter() return math.floor((vim.o.columns - (vim.g.center_width or 120)) / 2) end
+local function gutter() return math.floor((vim.o.columns - M.center_width) / 2) end
 
 -- Growth stops where the gutter ends, or at 60 on smaller screens, so
 -- one very long generated name cannot push the code around.

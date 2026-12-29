@@ -1,7 +1,9 @@
 -- The tree keeps one width per project, grows when a name does not fit,
 -- remembers it, and takes its columns from the gutter so code stays put.
 -- Needs the real plugins. Run from an empty scratch dir:
---   nvim --headless --cmd "set columns=250" --cmd "set lines=60" -c "luafile ~/.config/nvim/tests/tree_width.lua"
+--   nvim --headless --cmd "set lines=60" -c "luafile ~/.config/nvim/tests/tree_width.lua"
+-- Start with room for a 65-column gutter on either side.
+vim.o.columns = require('config.tree_width').center_width + 130
 local failures = 0
 local function check(name, ok, got)
   if not ok then failures = failures + 1 end
@@ -83,6 +85,19 @@ api.tree.reload()
 settle()
 check('growth stops inside the gutter', width() == 63, width())
 check('code still in place at the limit', vim.deep_equal(place(), home), { home, place() })
+
+tree.peek(false)
+vim.o.columns = 153
+settle()
+check('eight columns per side at 153 columns', vim.deep_equal(place(), { 9, 135 }), place())
+tree.peek(false)
+settle()
+tree.peek(false)
+settle()
+check('closing the tree restores narrow gutters', vim.deep_equal(place(), { 9, 135 }), place())
+vim.o.columns = 128
+settle()
+check('small screens use the full width', vim.deep_equal(place(), { 0, 128 }), place())
 
 vim.fn.delete(base, 'rf')
 print(failures == 0 and 'ALL PASS' or (failures .. ' FAILED'))
