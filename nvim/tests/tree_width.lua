@@ -97,12 +97,19 @@ vim.fn.writefile({ 'def two_sum(nums, target):', '    pass' }, problem .. '/retr
 vim.fn.writefile({ '# Algs' }, base .. '/Algs/README.md')
 vim.cmd('edit ' .. problem .. '/README.md')
 settle()
-check('problem statements get 22 columns per side', vim.deep_equal(place(), { 23, 107 }), place())
-tree.peek(false)
+local function text_width() return vim.api.nvim_win_get_width(code) - vim.fn.getwininfo(code)[1].textoff end
+check('problem statements get 90 text columns', text_width() == 90, text_width())
+check('odd column goes to the right gutter', vim.deep_equal(place(), { 28, 96 }), place())
+vim.o.columns = 154
+settle()
+check('even screen width still gives 90 text columns', text_width() == 90, text_width())
+vim.o.columns = 153
 settle()
 tree.peek(false)
 settle()
-check('closing the tree restores the reading width', vim.deep_equal(place(), { 23, 107 }), place())
+tree.peek(false)
+settle()
+check('closing the tree restores the reading width', text_width() == 90, text_width())
 vim.cmd('edit ' .. problem .. '/retry.py')
 settle()
 check('returning to Python restores the code width', vim.deep_equal(place(), { 17, 119 }), place())

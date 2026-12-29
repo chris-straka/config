@@ -9,15 +9,14 @@
 -- the code shifts by the difference only.
 local M = {}
 
--- Keep code at its usual width. A problem statement gets about 100
--- characters of text after line numbers, signs and window separators.
+-- Keep code at its usual width. Measure problem statements in text columns.
 M.center_width = vim.g.center_width or 120
-local STATEMENT_WIDTH = math.min(108, M.center_width)
+local STATEMENT_TEXT = 90
 local STATEMENT = '*/Algs/leetcode/*/README.md'
 local statement_path = vim.regex(vim.fn.glob2regpat(STATEMENT))
 
 local BASE = 40
--- Drop pads of ten columns or less on narrower screens. Enforced
+-- Drop code pads of ten columns or less on narrower screens. Enforced
 -- here instead of in its config, because the sliver of gutter left
 -- beside the tree must stay, however thin, for the code to stay put.
 local MIN_PAD = 10
@@ -123,15 +122,22 @@ local function single_pad(side, state)
   local file = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
   local reading = statement_path:match_str(file) ~= nil
   if not tree and not reading then return nil end
-  local g = gutter(reading and STATEMENT_WIDTH or M.center_width)
-  if g <= MIN_PAD then return 0 end
-  if not tree then return g end
+  local width = M.center_width
+  if reading then
+    -- Account for the number/sign columns and both window separators.
+    width = math.min(width, STATEMENT_TEXT + vim.fn.getwininfo(win)[1].textoff + 2)
+  end
+  local left = gutter(width)
+  -- Put any odd column on the right so the statement stays at 90.
+  local right = reading and vim.o.columns - width - left or left
+  local minimum = reading and 0 or MIN_PAD
+  if left <= minimum then return 0 end
+  if not tree then return side == 'left' and left or right end
   -- Left to right: pad | tree | code | pad, one separator each.
-  local left = g - vim.api.nvim_win_get_width(tree) - 1
+  left = left - vim.api.nvim_win_get_width(tree) - 1
   if side == 'left' then return math.max(left, 0) end
-  if left >= 0 then return g end
-  local right = g + left + 1
-  return right > MIN_PAD and right or 0
+  if left < 0 then right = right + left + 1 end
+  return right > minimum and right or 0
 end
 
 -- Wire both halves up. Pokes no-neck-pain internals like nnp_guard does:
