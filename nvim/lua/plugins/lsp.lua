@@ -8,6 +8,8 @@
 local servers = {
   'lua_ls',
   'ts_ls',
+  'svelte',
+  'kotlin_lsp',
   'jsonls',
   'cssls',
   'tailwindcss',
@@ -49,7 +51,14 @@ return {
       -- autoload): lsp/lua_ls.lua, lsp/tailwindcss.lua, lsp/jdtls.lua.
       vim.lsp.config('*', { capabilities = caps })
 
+      -- Keep the IntelliJ server out of standalone scripts.
+      vim.lsp.config('kotlin_lsp', { workspace_required = true })
       vim.lsp.enable(servers)
+      -- SourceKit ships with Xcode. Leave C and C++ to clangd.
+      if vim.fn.executable('sourcekit-lsp') == 1 then
+        vim.lsp.config('sourcekit', { filetypes = { 'swift', 'objc', 'objcpp' } })
+        vim.lsp.enable('sourcekit')
+      end
 
       vim.api.nvim_create_autocmd('LspAttach', {
         group = vim.api.nvim_create_augroup('UserLspKeys', { clear = true }),
@@ -57,8 +66,15 @@ return {
           local b = { buffer = ev.buf, silent = true }
           vim.keymap.set('n', 'gd', vim.lsp.buf.definition, b)
           vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, b)
-          vim.keymap.set('n', 'gr', vim.lsp.buf.references, b)
-          vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, b)
+          -- Keep result lists over the editor. Include the current line
+          -- so the references picker shows the same sites as the LSP.
+          vim.keymap.set(
+            'n',
+            'gr',
+            function() require('telescope.builtin').lsp_references({ include_current_line = true, jump_type = 'never' }) end,
+            b
+          )
+          vim.keymap.set('n', 'gi', '<cmd>Telescope lsp_implementations<cr>', b)
           -- Cap the hover/signature floats (without max_width,
           -- open_floating_preview() wraps at the current window width,
           -- so docs span the whole screen on a wide monitor). The cap
@@ -142,10 +158,13 @@ return {
         -- backup only. jdtls formatting is NOT used when this resolves.
         java = { 'google-java-format' },
         csharp = { 'csharpier' }, -- replaces the csharpier VS Code extension
-        bash = { 'shfmt' }, -- replaces foxundermoon's shell-format
+        sh = { 'shfmt' }, -- includes Bash scripts
+        bash = { 'shfmt' },
         terraform = { 'terraform_fmt' }, -- ships with terraform itself
         javascript = { 'prettierd', 'prettier', stop_after_first = true },
         typescript = { 'prettierd', 'prettier', stop_after_first = true },
+        javascriptreact = { 'prettierd', 'prettier', stop_after_first = true },
+        typescriptreact = { 'prettierd', 'prettier', stop_after_first = true },
         svelte = { 'prettierd', 'prettier', stop_after_first = true },
         markdown = { 'prettierd', 'prettier', stop_after_first = true },
       },
@@ -159,7 +178,7 @@ return {
       require('lint').linters_by_ft = {
         javascript = { 'eslint_d' },
         typescript = { 'eslint_d' },
-        python = { 'ruff' },
+        -- Mason already starts the Ruff language server for Python.
       }
       vim.api.nvim_create_autocmd({ 'BufWritePost', 'BufReadPost' }, {
         group = vim.api.nvim_create_augroup('NvimLint', { clear = true }),
@@ -186,7 +205,7 @@ return {
         -- frozen at spawn, so project-scoped mise tools (ruff lives only in
         -- Algs/mise.toml, not the global config) are missing whenever nvim
         -- starts outside that project — silently killing both conform's
-        -- ruff_format and nvim-lint's ruff. mason/bin is always first on
+        -- ruff_format and the Ruff server. mason/bin is always first on
         -- nvim's PATH, so this just works.
         'ruff',
         -- Pinned to the Spotless version (build.gradle.kts): mason's latest

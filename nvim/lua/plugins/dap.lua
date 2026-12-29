@@ -105,6 +105,7 @@ return {
     'rcarriga/nvim-dap-ui',
     dependencies = { 'mfussenegger/nvim-dap', 'nvim-neotest/nvim-nio' },
     keys = {
+      { '<leader>de', function() require('dapui').eval() end, mode = { 'n', 'x' }, desc = 'Inspect expression' },
       { '<leader>du', function() require('dapui').toggle() end, desc = 'Toggle debug UI' },
     },
     config = function() require('dapui').setup() end,

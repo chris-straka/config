@@ -62,31 +62,13 @@ map(
 map('t', '<D-[>', '<C-\\><C-n><cmd>lua require("config.terminal").cycle(-1)<cr>', opts)
 map('t', '<D-]>', '<C-\\><C-n><cmd>lua require("config.terminal").cycle(1)<cr>', opts)
 
--- floating terminal: '\' plus <leader>t plus toggleterm's <C-\>.
--- Backslash works from normal and terminal mode, so it toggles both ways.
--- Tradeoff: inside a termbuff, typing a literal backslash becomes Ctrl-V then backslash.
-map(
-  'n',
-  '<leader>t',
-  '<cmd>ToggleTerm direction=float<cr>',
-  { noremap = true, silent = true, desc = 'Floating terminal' }
-)
-map(
-  { 'n', 't' },
-  '\\',
-  '<cmd>ToggleTerm direction=float<cr>',
-  { noremap = true, silent = true, desc = 'Floating terminal' }
-)
--- Terminal-mode exit ramp: `|` drops to Terminal-Normal (navigate/copy
--- mode). A single Esc passes straight to the shell job, so TUIs keep
--- their own Esc — Muse's interrupt, fzf/lazygit cancel — and double-Esc
--- is gone on purpose (too easy to fire half of it into the shell).
--- Cost of the pipe: `|` can no longer be typed inside a terminal float,
--- so shell pipelines must be composed elsewhere; revert to
--- `map('t', '<Esc><Esc>', ...)` if that ever hurts more than it helps.
--- Ctrl+C is untouched and reaches the shell too — but in Muse it quits,
--- so interrupt with Esc, not Ctrl+C.
-map('t', '|', '<C-\\><C-n>', { noremap = true, silent = true, desc = 'Terminal to Normal mode' })
+-- Keep literal pipes and backslashes available to shell commands.
+-- Ctrl+\ (ToggleTerm's own key) shows or hides the float in either mode.
+local toggle = '<cmd>ToggleTerm direction=float<cr>'
+map('n', '<leader>t', toggle, { silent = true, desc = 'Floating terminal' })
+map('n', '\\', toggle, { silent = true, desc = 'Floating terminal' })
+-- Left Option+N enters scrollback. Press i to resume. Esc still reaches the job.
+map('t', '<A-n>', '<C-\\><C-n>', { silent = true, desc = 'Terminal to Normal mode' })
 -- Cmd+Delete in a terminal float deletes the shell line (macOS parity):
 -- Ghostty/kitty already deliver it as <D-BS> (CSI-u, see
 -- shared-keybinds.conf), and forwarding <C-u> types ^U into the shell,
@@ -115,13 +97,9 @@ map('t', '<D-c>', function() require('config.clipboard').copy_or_warn() end, {
 for _, lhs in ipairs({ '<D-z>', '<D-S-z>', '<D-/>', '<D-M-[>', '<D-M-]>' }) do
   map('t', lhs, '<Nop>', opts)
 end
--- Exit with `|` (above), return with `i` — both stock Vim. (Retired: a
--- Shift+Backspace Insert<->Normal toggle lived here, but Backspace is the
--- Mac Delete key and the toggle fired on a habit keystroke. Ghostty still
--- sends CSI-u 127;2u as <S-BS>; it now passes through to the shell.)
 -- Exit the focused terminal (see config/terminal.lua): types `exit` +
 -- Enter into its shell, so the shell ends and the float goes away;
--- reopen with Alt+N for a fresh shell. Alt+X is a bare Alt key, so it
+-- reopen with Cmd+T for a fresh shell. Alt+X is a bare Alt key, so it
 -- binds in normal, terminal, and insert modes with no timeout cost —
 -- unlike a <leader> mapping, which would make every Space typed into
 -- the shell wait timeoutlen for a follow-up key. (From Terminal-Normal,

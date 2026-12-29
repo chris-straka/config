@@ -91,7 +91,7 @@ map(
   { noremap = true, silent = true, desc = 'Diff (toggle)' }
 )
 map('n', '<leader>gg', '<cmd>Neogit<cr>', { noremap = true, silent = true, desc = 'Neogit' })
-map('n', '<leader>gb', '<cmd>GitBlameToggle<cr>', { noremap = true, silent = true, desc = 'Blame' })
+map('n', '<leader>gb', '<cmd>Gitsigns toggle_current_line_blame<cr>', { noremap = true, silent = true, desc = 'Blame' })
 
 map('n', '<C-p>', '<cmd>Telescope find_files<cr>', { noremap = true, silent = true, desc = 'Find files' })
 map('n', '<D-p>', '<cmd>Telescope find_files<cr>', { noremap = true, silent = true, desc = 'Find files' })
@@ -130,6 +130,10 @@ map('n', '<leader>ra', function()
   local keys = ':%s/\\V' .. pat .. '//g' .. vim.api.nvim_replace_termcodes('<Left><Left>', true, false, true)
   vim.api.nvim_feedkeys(keys, 'n', false)
 end, { noremap = true, silent = true, desc = 'Change all occurrences in file' })
+-- Same as typing zq* then gv then c in 0.13. A single undo reverts the edit.
+if vim.fn.has('nvim-0.13') == 1 then
+  map('n', '<leader>mc', 'zq*gvc', { silent = true, desc = 'Change matching words with multiple cursors' })
+end
 -- Recent files picker (was Shift+Cmd+R).
 map('n', '<leader>fr', '<cmd>Telescope oldfiles<cr>', { noremap = true, silent = true, desc = 'Recent files' })
 -- Cmd+O: fuzzy file/folder browser (VSCode Open Folder). Navigate anywhere,
@@ -160,7 +164,7 @@ end
 -- Cmd+W closes the current buffer (VSCode editor-close); on an empty
 -- buffer it tries :tabclose instead (never a window close). MiniBufremove
 -- keeps the window layout, leaving an empty buffer when it was the last
--- one (same engine as <leader>bd, force like it). The Ghostty
+-- one. Like <leader>bd, it asks before discarding edits. The Ghostty
 -- tab/window survives; Shift+Cmd+W stays native and closes the tab,
 -- Ctrl+Shift+Cmd+W the window. See config/buffer_close.lua.
 map(

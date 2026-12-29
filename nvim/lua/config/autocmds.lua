@@ -1,4 +1,5 @@
 local autocmd = vim.api.nvim_create_autocmd
+require('config.notebook').setup()
 
 -- Comments never auto-wrap (c) and o/O never continues them, but Enter keeps writing the
 -- comment: `r` inserts the ` * ` leader on <CR> in insert mode (the javadoc habit).
@@ -115,16 +116,25 @@ autocmd('VimEnter', {
 -- Special buffers (tree, terminals, prompts) and readonly files are
 -- skipped. Deliberately not TextChangedI: that fires per keystroke,
 -- which would format mid-word while typing.
+local cursors = vim.api.nvim_create_namespace('nvim.multicursor')
+local function autosave(buf)
+  if not vim.api.nvim_buf_is_valid(buf) or vim.api.nvim_buf_get_name(buf) == '' then return end
+  if not vim.bo[buf].modifiable or vim.bo[buf].readonly then return end
+  if vim.bo[buf].buftype ~= '' or not vim.bo[buf].modified then return end
+  pcall(vim.api.nvim_buf_call, buf, function() vim.cmd('silent! update') end)
+end
+
 autocmd({ 'InsertLeave', 'TextChanged', 'BufLeave', 'FocusLost' }, {
   group = vim.api.nvim_create_augroup('Autosave', { clear = true }),
   callback = function(args)
     local buf = args.buf
-    if not vim.api.nvim_buf_is_valid(buf) then return end
-    if vim.api.nvim_buf_get_name(buf) == '' then return end
-    if not vim.bo[buf].modifiable or vim.bo[buf].readonly then return end
-    if vim.bo[buf].buftype ~= '' then return end
-    if not vim.bo[buf].modified then return end
-    pcall(vim.api.nvim_buf_call, buf, function() vim.cmd('silent! update') end)
+    -- InsertLeave fires before all cursors finish replaying. A write in
+    -- the middle saves a partial edit and splits one change into two undos.
+    if args.event == 'InsertLeave' and #vim.api.nvim_buf_get_extmarks(buf, cursors, 0, -1, { limit = 1 }) > 0 then
+      vim.schedule(function() autosave(buf) end)
+    else
+      autosave(buf)
+    end
   end,
 })
 

@@ -1,5 +1,4 @@
 local o = vim.opt
-local g = vim.g
 
 o.autowrite = true
 o.autoread = true
@@ -90,8 +89,6 @@ o.foldenable = true
 -- (dots), so that goes to a space too.
 o.foldtext = [[v:lua.require('config.fold').foldtext()]]
 o.fillchars:append({ fold = ' ' })
-
-g.gitblame_enabled = 0
 
 -- colorscheme is set in lua/plugins/ui.lua (catppuccin spec config):
 -- options.lua runs before lazy.nvim puts plugins on the rtp, so any

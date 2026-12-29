@@ -4,7 +4,7 @@ return {
   {
     'nvim-telescope/telescope.nvim',
     cmd = 'Telescope',
-    dependencies = { 'nvim-lua/plenary.nvim', 'nvim-tree/nvim-web-devicons' },
+    dependencies = { 'nvim-lua/plenary.nvim', 'echasnovski/mini.nvim' },
     opts = function()
       return {
         defaults = {
@@ -18,19 +18,12 @@ return {
         },
         extensions = {
           file_browser = { mappings = require('config.telescope_land').mappings },
-          -- Picker thumbnails via chafa (brew install chafa): `:Telescope
-          -- media_files` previews images as block art. Enter on a file
-          -- copies its relative path (the extension's own behavior).
-          media_files = {
-            filetypes = { 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg', 'pdf' },
-          },
         },
       }
     end,
     config = function(_, opts)
       require('telescope').setup(opts)
       pcall(require('telescope').load_extension, 'projects')
-      pcall(require('telescope').load_extension, 'media_files')
     end,
   },
   {
@@ -45,14 +38,10 @@ return {
     config = function() pcall(require('telescope').load_extension, 'file_browser') end,
   },
   {
-    'nvim-telescope/telescope-media-files.nvim', -- image thumbnails in `:Telescope media_files` (needs chafa)
-    dependencies = { 'nvim-telescope/telescope.nvim' },
-  },
-  {
     'nvim-treesitter/nvim-treesitter',
     branch = 'main',
     build = ':TSUpdate',
-    event = { 'BufReadPost', 'BufNewFile' },
+    lazy = false, -- Register queries and FileType handling before the first buffer.
     config = function()
       local ts = require('nvim-treesitter')
       ts.setup({})
@@ -71,6 +60,8 @@ return {
         'typescript',
         'tsx',
         'svelte',
+        'kotlin',
+        'swift',
         'python',
         'go',
         'rust',
@@ -143,6 +134,7 @@ return {
   { 'catgoose/nvim-colorizer.lua', event = 'VeryLazy', config = function() require('colorizer').setup() end },
   {
     'echasnovski/mini.nvim',
+    priority = 100, -- Provide devicons before the UI and finders load.
     lazy = false,
     config = function() -- eager: ai/comment/surround ready immediately (no starter screen anymore)
       require('mini.ai').setup()
@@ -174,7 +166,7 @@ return {
       -- Always land in Terminal-Insert on open: persist_mode=false stops
       -- toggleterm restoring the last mode, start_in_insert states the intent,
       -- and on_open startinsert! is the belt-and-suspenders guarantee (the
-      -- plugin's own documented pattern) so Alt/Cmd+N always lands ready
+      -- plugin's own documented pattern) so Cmd+T always lands ready
       -- to type, never in Terminal-Normal — unless the float was left
       -- scrolled up, in which case scroll memory (see on_open/on_close in
       -- config/terminal.lua) restores the view in Terminal-Normal instead.
@@ -214,7 +206,7 @@ return {
   {
     'nvim-tree/nvim-tree.lua',
     cmd = { 'NvimTreeToggle', 'NvimTreeFocus', 'NvimTreeFindFileToggle' },
-    dependencies = { 'nvim-tree/nvim-web-devicons' },
+    dependencies = { 'echasnovski/mini.nvim' },
     opts = {
       update_focused_file = { enable = true },
       -- Indent guides: the tree's structure cue, which matters more here
@@ -449,9 +441,6 @@ return {
     config = function() require('overseer').setup() end,
   },
   { 'habamax/vim-godot', ft = { 'gd', 'gdshader', 'tscn', 'tres' } }, -- Godot scenes/scripts (hll uses C#, covered by omnisharp)
-  -- fluxhouse notebooks: edit .ipynb as Markdown, syncs back on save.
-  -- Backend is the `jupytext` CLI (uv tool); keep both or neither works.
-  { 'GCBallesteros/jupytext.nvim', ft = 'ipynb', opts = { style = 'markdown' } },
   {
     -- Quick file pinning: <leader>a pins the current file, <C-e> shows the
     -- pin list, <leader>1..4 jumps to pins. All four bindings were free

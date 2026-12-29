@@ -3,6 +3,17 @@
 local home = vim.env.HOME
 local nvim = home .. '/.config/nvim'
 vim.opt.rtp:prepend(nvim)
+-- Exercise the real + register without overwriting the desktop clipboard.
+local copied
+local function copy(lines, regtype) copied = { lines, regtype } end
+local function paste() return copied or { { '' }, 'v' } end
+vim.g.clipboard = {
+  name = 'smoke',
+  copy = { ['+'] = copy, ['*'] = copy },
+  paste = { ['+'] = paste, ['*'] = paste },
+  cache_enabled = 0,
+}
+
 -- Mirror init.lua: Space is the leader (config/keymaps/ assumes it).
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
@@ -131,11 +142,15 @@ check('Alt+X exits from normal', vim.fn.maparg('<A-x>', 'n') ~= '')
 check('Alt+X exits from inside terminal', vim.fn.maparg('<A-x>', 't') ~= '')
 check('Alt+X exits while typing', vim.fn.maparg('<A-x>', 'i') ~= '')
 check('<leader>tR retired (Alt+X covers it)', vim.fn.maparg(' tR', 'n') == '')
--- Float width on the brackets; pipe is the Terminal-Normal hatch,
--- double-Esc is gone.
+-- Leave punctuation to the shell and keep bare Esc available to TUIs.
 check('Alt+[ narrows float', vim.fn.maparg('<A-[>', 'n') ~= '' and vim.fn.maparg('<A-[>', 't') ~= '')
 check('Alt+] widens float', vim.fn.maparg('<A-]>', 'n') ~= '' and vim.fn.maparg('<A-]>', 't') ~= '')
-check('pipe drops terminal to Normal', vim.fn.maparg('|', 't') == '<C-\\><C-N>')
+check('pipe reaches the shell', vim.fn.maparg('|', 't') == '')
+check('backslash reaches the shell', vim.fn.maparg('\\', 't') == '')
+check('Alt+N drops terminal to Normal', vim.fn.maparg('<A-n>', 't') == '<C-\\><C-N>')
+if vim.fn.has('nvim-0.13') == 1 then
+  check('Space mc starts a multicursor change', vim.fn.maparg(' mc', 'n') == 'zq*gvc')
+end
 check('double-Esc ramp retired', vim.fn.maparg('<Esc><Esc>', 't') == '')
 -- Shift+Backspace toggle retired with the maps (it fired on a habit
 -- keystroke): no binding, no assertions.
@@ -254,16 +269,17 @@ check(
 )
 do
   -- leetcode ancestor detection over a fixture tree (cleaned up).
-  vim.fn.mkdir('/tmp/lc_env/leetcode/_ds', 'p')
-  vim.fn.mkdir('/tmp/lc_env/leetcode/00001', 'p')
-  vim.fn.mkdir('/tmp/lc_env/other', 'p')
+  local root = vim.fn.tempname()
+  vim.fn.mkdir(root .. '/leetcode/_ds', 'p')
+  vim.fn.mkdir(root .. '/leetcode/00001', 'p')
+  vim.fn.mkdir(root .. '/other', 'p')
   check(
     'leetcode ancestor found for Algs file',
-    runner.leetcode_dir('/tmp/lc_env/leetcode/00001/1.py') == '/tmp/lc_env/leetcode'
+    runner.leetcode_dir(root .. '/leetcode/00001/1.py') == root .. '/leetcode'
   )
-  check('no leetcode ancestor outside one', runner.leetcode_dir('/tmp/lc_env/other/x.py') == nil)
+  check('no leetcode ancestor outside one', runner.leetcode_dir(root .. '/other/x.py') == nil)
   check('relative path cannot loop forever', runner.leetcode_dir('1.py') == nil)
-  vim.fn.delete('/tmp/lc_env', 'rf')
+  vim.fn.delete(root, 'rf')
 end
 do
   -- run_file passes float output + PYTHONPATH (mocked overseer).
@@ -275,12 +291,10 @@ do
       return { start = function() end }
     end,
   }
-  vim.fn.mkdir('/tmp/lc_run/leetcode/00001', 'p')
-  vim.fn.mkdir('/tmp/lc_run/leetcode/_ds', 'p')
-  vim.fn.mkdir('/tmp/lc_run/plain', 'p')
-  -- set_name resolves symlinks on existing paths (/tmp -> /private/tmp
-  -- on macOS), so compare against resolved paths, not literals.
-  local root = vim.fn.resolve('/tmp/lc_run')
+  local root = vim.fn.resolve(vim.fn.tempname())
+  vim.fn.mkdir(root .. '/leetcode/00001', 'p')
+  vim.fn.mkdir(root .. '/leetcode/_ds', 'p')
+  vim.fn.mkdir(root .. '/plain', 'p')
   local pyfile = root .. '/leetcode/00001/1.py'
   vim.cmd('enew')
   vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'print(1)' })
@@ -304,7 +318,7 @@ do
   runner.run_file()
   check('plain python gets no extra env', seen and seen.env == nil)
   vim.api.nvim_buf_delete(0, { force = true })
-  vim.fn.delete('/tmp/lc_run', 'rf')
+  vim.fn.delete(root, 'rf')
   package.loaded['overseer'] = real_overseer
 end
 
@@ -475,9 +489,9 @@ check('no m-prefix LSP group', wk:find("'m', group", 1, true) == nil)
 check('no ma duplicate', wk:find("'ma'", 1, true) == nil)
 check('leader-e peeks like Shift+Cmd+E', wk:find("require('config.tree').peek(true)", 1, true) ~= nil)
 check(
-  'trouble lives under x, misc Q gone',
-  wk:find("'<leader>xx'", 1, true) ~= nil
-    and wk:find("'<leader>xs'", 1, true) ~= nil
+  'diagnostics and symbols use pickers under x, misc Q gone',
+  wk:find("'<leader>xx', '<cmd>Telescope diagnostics<cr>'", 1, true) ~= nil
+    and wk:find("'<leader>xs', '<cmd>Telescope lsp_document_symbols<cr>'", 1, true) ~= nil
     and wk:find("'<leader>Q'", 1, true) == nil
 )
 do
@@ -600,7 +614,7 @@ check(
   editor_src:find("{ 'S', function() require('flash').treesitter() end, mode = 'n'", 1, true) ~= nil
 )
 check('neogit bound at startup', keymaps_src:find("gg', '<cmd>Neogit<cr>'", 1, true) ~= nil)
-check('blame bound at startup', keymaps_src:find("gb', '<cmd>GitBlameToggle<cr>'", 1, true) ~= nil)
+check('blame bound at startup', keymaps_src:find("gb', '<cmd>Gitsigns toggle_current_line_blame<cr>'", 1, true) ~= nil)
 -- No duplicate real bindings: the terminal map lives in keymaps (label
 -- only in whichkey), and the reload covers whichkey too.
 local wk_src = read(nvim .. '/lua/config/whichkey.lua')
@@ -694,7 +708,7 @@ for _, key in ipairs({
 end
 -- Debugging drives from <leader>d with a no-launch.json python default.
 local dap_src = read(nvim .. '/lua/plugins/dap.lua')
-for _, key in ipairs({ '<leader>dO', '<leader>dq', '<leader>dr', '<leader>dR' }) do
+for _, key in ipairs({ '<leader>dO', '<leader>dq', '<leader>dr', '<leader>dR', '<leader>de' }) do
   check('dap binds ' .. key, dap_src:find(key, 1, true) ~= nil)
 end
 check(
@@ -734,11 +748,7 @@ check(
 -- 4. Lualine shows the project name, not a slot.
 local ui = read(nvim .. '/lua/plugins/ui.lua')
 check('lualine shows cwd basename', ui:find("fnamemodify(vim.fn.getcwd(), ':t')", 1, true) ~= nil)
-check(
-  'spare themes never cost startup',
-  ui:find("nightfox.nvim', event = 'VeryLazy'", 1, true) ~= nil
-    and ui:find("tokyonight.nvim', event = 'VeryLazy'", 1, true) ~= nil
-)
+check('Catppuccin is the active theme', ui:find("colorscheme('catppuccin-mocha')", 1, true) ~= nil)
 check('lualine shortens toggleterm to term', ui:find("s == 'toggleterm' and 'term'", 1, true) ~= nil)
 check('lualine shows relative filepath', ui:find("'filename',\n            path = 1", 1, true) ~= nil)
 check('lualine collapses term buffers to term N', ui:find('#toggleterm#(%d+)', 1, true) ~= nil)
@@ -839,9 +849,7 @@ check(
 )
 check(
   'shut paths settle directly, never via TreeClose event',
-  tree_src:find('TreeClose', 1, true) ~= nil
-    and tree_src:find('mid-teardown, too early', 1, true) ~= nil
-    and tree_src:find('subscribe', 1, true) == nil
+  tree_src:find('M.tree_closed()', 1, true) ~= nil and tree_src:find('subscribe%s*%(%s*[%w_.]*TreeClose%s*,') == nil
 )
 check(
   'file open settles via tree_closed backstop',
@@ -1459,6 +1467,10 @@ do
     'full Cmd+W closes the buffer',
     bc.close_buffer_or_tab() == 'buffer' and deleted ~= nil and vim.fn.tabpagenr('$') == tabs
   )
+  check('Cmd+W asks before discarding edits', deleted and not deleted[2])
+  _G.MiniBufremove.delete = function() return false end
+  check('Cmd+W respects cancellation', bc.close_buffer_or_tab() == 'cancelled')
+  check('leader-bd also respects unsaved edits', wk:find('MiniBufremove.delete(0)', 1, true) ~= nil)
   _G.MiniBufremove = nil
   vim.api.nvim_buf_delete(full, { force = true })
 end
@@ -1603,22 +1615,21 @@ check('bare at-ref extracts file', t12 and t12.file == '/base/docs/notes.md' and
 
 -- 18b. gx falls back to the repo root for repo-relative references.
 do
-  vim.fn.delete('/tmp/gxroot', 'rf')
-  vim.fn.mkdir('/tmp/gxroot/sub', 'p')
-  vim.fn.system('git -C /tmp/gxroot init -q')
-  local f = assert(io.open('/tmp/gxroot/docs-DESIGN.md', 'w'))
+  local root = vim.fn.resolve(vim.fn.tempname())
+  vim.fn.mkdir(root .. '/sub', 'p')
+  vim.fn.system({ 'git', '-C', root, 'init', '-q' })
+  local f = assert(io.open(root .. '/docs-DESIGN.md', 'w'))
   f:write('# design\n')
   f:close()
-  vim.cmd('edit /tmp/gxroot/sub/probe.java')
+  vim.cmd.edit(vim.fn.fnameescape(root .. '/sub/probe.java'))
+  local probe = vim.api.nvim_get_current_buf()
   vim.api.nvim_buf_set_lines(0, 0, -1, false, { ' * see {@code docs-DESIGN.md} for why' })
   vim.api.nvim_win_set_cursor(0, { 1, 20 })
   openlink.open()
-  check(
-    'gx resolves repo-relative path at git root',
-    vim.fn.expand('%:p') == vim.fn.resolve('/tmp/gxroot/docs-DESIGN.md')
-  )
+  check('gx resolves repo-relative path at git root', vim.fn.expand('%:p') == vim.fn.resolve(root .. '/docs-DESIGN.md'))
   vim.cmd('bdelete!')
-  vim.fn.delete('/tmp/gxroot', 'rf')
+  vim.api.nvim_buf_delete(probe, { force = true })
+  vim.fn.delete(root, 'rf')
 end
 check('gx opens link under cursor', vim.fn.maparg('gx', 'n') ~= '')
 check('tree exempts applications from ignore filter', editor_src:find("exclude = { 'applications' }", 1, true) ~= nil)
@@ -1741,8 +1752,7 @@ do
 end
 
 -- Image preview: image.nvim renders open images via Kitty graphics
--- (Ghostty speaks the protocol), Telescope media_files thumbnails ride
--- on chafa, and Markdown inline images need the markdown parsers.
+-- and Markdown inline images need the markdown parsers.
 do
   local image_src = read(nvim .. '/lua/plugins/image.lua')
   check('image preview uses the kitty backend', image_src:find("backend = 'kitty'", 1, true) ~= nil)
@@ -1756,13 +1766,7 @@ do
     'markdown parsers installed for inline images',
     editor_src:find("'markdown'", 1, true) ~= nil and editor_src:find("'markdown_inline'", 1, true) ~= nil
   )
-  check(
-    'telescope media extension wired with chafa filetypes',
-    editor_src:find('telescope-media-files.nvim', 1, true) ~= nil
-      and editor_src:find('media_files', 1, true) ~= nil
-      and editor_src:find("'webp'", 1, true) ~= nil
-      and editor_src:find("'pdf'", 1, true) ~= nil
-  )
+  check('tree owns media previews', editor_src:find("require('config.tree_preview').attach", 1, true) ~= nil)
   check('PDFs hijack to an in-buffer render', image_src:find("'*.pdf'", 1, true) ~= nil)
   check('SVG stays editable text, never hijacked', image_src:find("'*.svg'", 1, true) == nil)
   check(

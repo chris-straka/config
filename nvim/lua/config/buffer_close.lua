@@ -20,13 +20,15 @@ end
 -- Close the current buffer, or the tab when it is empty. The tab path is
 -- a guarded :tabclose only — never a window close (:quit/:close) and
 -- never :qa. On the last tab :tabclose fails, so pcall keeps it a no-op.
----@return string 'tabclose' when the buffer was empty, 'buffer' otherwise
+---@return string 'tabclose', 'buffer', or 'cancelled'
 function M.close_buffer_or_tab()
   if M.is_empty_buffer() then
     pcall(vim.cmd, 'tabclose')
     return 'tabclose'
   end
-  MiniBufremove.delete(0, true)
+  -- Let mini.bufremove ask before discarding changes. Autosave skips
+  -- unnamed buffers and can fail on a named file.
+  if MiniBufremove.delete(0) == false then return 'cancelled' end
   return 'buffer'
 end
 

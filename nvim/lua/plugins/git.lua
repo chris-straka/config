@@ -2,6 +2,7 @@
 return {
   {
     'lewis6991/gitsigns.nvim',
+    cmd = 'Gitsigns',
     event = { 'BufReadPre', 'BufNewFile' },
     opts = {
       -- Hunk keys attach per buffer, so they exist only inside git repos.
@@ -38,5 +39,4 @@ return {
     keys = { { '<leader>gy', '<cmd>GitLink<cr>', mode = { 'n', 'v' }, desc = 'Copy GitHub link' } },
     config = function() require('gitlinker').setup() end,
   },
-  { 'f-person/git-blame.nvim', cmd = { 'GitBlameToggle' }, init = function() vim.g.gitblame_enabled = 0 end },
 }

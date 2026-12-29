@@ -2,7 +2,7 @@
 -- Cmd+[/], and positional jumps on Cmd+1..0 (see config/keymaps/).
 -- Exit types `exit` + Enter into the focused terminal's shell job —
 -- the plain-`exit` equivalent — so the shell ends and the float goes
--- away; reopen with Alt+N for a fresh shell.
+-- away; reopen with Cmd+T for a fresh shell.
 local M = {}
 
 function M.exit_focused()
@@ -162,9 +162,7 @@ function M.enforce_float(bufnr)
   local tabpage = vim.api.nvim_get_current_tabpage()
   local doomed = {}
   for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-    if vim.api.nvim_win_get_tabpage(win) == tabpage and not M._is_float_win(win) then
-      doomed[#doomed + 1] = win
-    end
+    if vim.api.nvim_win_get_tabpage(win) == tabpage and not M._is_float_win(win) then doomed[#doomed + 1] = win end
   end
   if #doomed == 0 then return 'already-float' end
   local ok_terms, terms = pcall(require, 'toggleterm.terminal')

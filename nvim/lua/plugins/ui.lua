@@ -1,14 +1,6 @@
 -- UI: colorschemes, statusline, diagnostics list
 return {
-  -- Alternates to the Catppuccin default below: VeryLazy puts them on
-  -- the rtp after startup (no setup runs) so :colorscheme can name
-  -- them; bare `lazy = true` with no trigger left them unloadable.
-  { 'EdenEast/nightfox.nvim', event = 'VeryLazy' },
-  { 'folke/tokyonight.nvim', event = 'VeryLazy' },
-  -- Matches the Ghostty theme (Catppuccin Mocha): purple/mauve accents
-  -- instead of nightfox's flatter look. The colorscheme lives in `config`
-  -- (not options.lua): options runs before lazy puts plugins on the rtp,
-  -- so a colorscheme command there silently no-ops every start.
+  -- Match the Ghostty theme.
   {
     'catppuccin/nvim',
     name = 'catppuccin',
@@ -36,7 +28,7 @@ return {
   {
     'nvim-lualine/lualine.nvim',
     event = 'VeryLazy',
-    dependencies = { 'nvim-tree/nvim-web-devicons' },
+    dependencies = { 'echasnovski/mini.nvim' },
     opts = {
       -- Default sections restated with one addition: the project name
       -- (current directory's basename, e.g. `ccez-keeps`). One Ghostty tab
@@ -156,7 +148,6 @@ return {
       end
     end,
   },
-  { 'folke/trouble.nvim', cmd = { 'Trouble' }, opts = {} },
   -- VS Code's Error Lens: diagnostics as inline virtual text at the line.
   -- Replaces the default virtual_text (upstream recommendation).
   {

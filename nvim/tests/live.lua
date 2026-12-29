@@ -56,8 +56,13 @@ got = try(
 )
 check('_ds import and list reversal', got[6] == 'ok', got)
 
-got = try('i = 0\nwhile True:\n    i += 1', function(s) return s[3] ~= nil and s[3]:find('stopped') ~= nil end)
-check('infinite loop is stopped and located', (got[3] or ''):find('stopped after 2s', 1, true) ~= nil, got)
+-- SIGALRM can interrupt either the loop condition or its body.
+local function stopped_in_loop(lines)
+  return (lines[2] or ''):find('stopped after 2s', 1, true) ~= nil
+    or (lines[3] or ''):find('stopped after 2s', 1, true) ~= nil
+end
+got = try('i = 0\nwhile True:\n    i += 1', stopped_in_loop)
+check('infinite loop is stopped and located', stopped_in_loop(got), got)
 
 got = try('x = (', function(s) return (s[1] or ''):find('SyntaxError') ~= nil end)
 check('syntax error shown in normal mode', (got[1] or ''):find('SyntaxError', 1, true) ~= nil, got)
