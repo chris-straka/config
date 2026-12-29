@@ -53,15 +53,10 @@ function M.line_url(line)
   return { url = url }
 end
 
--- Pure: pull the link target out of a line, preferring the Markdown link
--- whose span holds the cursor, else a bare path token under it, else
--- the line's first URL (gx need not sit pixel-perfect on the link).
--- Returns { file = ..., rel = ..., lnum = ... } or { url = ... } or nil.
----@param line string
----@param col integer 1-based cursor column
----@param base string directory for relative paths
----@return table?
-function M.extract(line, col, base)
+-- Only the destination at this byte column. A click beside a link must
+-- pass through to Neovim, even when gx would find a URL on the same line.
+local function destination_at(line, col)
+  if col < 1 or col > #line then return nil end
   -- Markdown links: [label](dest), dest may carry :line.
   local pos = 1
   while true do
@@ -73,28 +68,54 @@ function M.extract(line, col, base)
     else
       if ls <= col and col <= pe then
         local dest = line:sub(ps + 1, pe - 1)
-        dest = dest:match('^<(.*)>$') or dest
-        if dest:match('^https?://') then return { url = dest } end
-        local path, lnum = split_line(dest)
-        return { file = expand_path(path, base), rel = relative_dest(path), lnum = lnum }
+        return dest:match('^<(.*)>$') or dest
       end
       pos = pe + 1
     end
   end
   -- Bare path token under the cursor (no spaces, brackets, or quotes).
+  local token = '[^%s%[%]()\'"<>]'
+  if not line:sub(col, col):match(token) then return nil end
   local s, e = col, col
-  while s > 1 and line:sub(s - 1, s - 1):match('[^%s%[%]()\'"<>]') do
+  while s > 1 and line:sub(s - 1, s - 1):match(token) do
     s = s - 1
   end
-  while e < #line and line:sub(e + 1, e + 1):match('[^%s%[%]()\'"<>]') do
+  while e < #line and line:sub(e + 1, e + 1):match(token) do
     e = e + 1
   end
   local tok = line:sub(s, e):gsub('[%.,;:!?%)}]+$', '')
-  if tok == '' then return M.line_url(line) end
-  if tok:match('^https?://') then return { url = tok } end
-  if not (tok:find('/', 1, true) or tok:match('%.[%w]+')) then return M.line_url(line) end
-  local path, lnum = split_line(tok)
+  if col >= s + #tok then return nil end
+  if tok:find('/', 1, true) or tok:match('%.[%w]+') then return tok end
+end
+
+---@param line string
+---@param col integer 1-based cursor column
+---@param base string directory for relative paths
+---@return table?
+function M.extract(line, col, base)
+  local dest = destination_at(line, col)
+  if not dest then return M.line_url(line) end
+  if dest:match('^https?://') then return { url = dest } end
+  local path, lnum = split_line(dest)
   return { file = expand_path(path, base), rel = relative_dest(path), lnum = lnum }
+end
+
+local function open_url(url)
+  vim.notify('Opening ' .. url, vim.log.levels.INFO)
+  vim.ui.open(url)
+end
+
+-- Expression mapping. Read the clicked window without changing focus or
+-- moving the cursor, then open outside the mapping's text lock.
+function M.cmd_click(mouse)
+  if mouse.winid == 0 or mouse.line == 0 then return '<LeftMouse>' end
+  local win = vim.fn.getwininfo(mouse.winid)[1]
+  if not win or mouse.wincol <= win.textoff then return '<LeftMouse>' end
+  local line = vim.api.nvim_buf_get_lines(win.bufnr, mouse.line - 1, mouse.line, false)[1] or ''
+  local dest = destination_at(line, mouse.column)
+  if not dest or not dest:match('^https?://') then return '<LeftMouse>' end
+  vim.schedule(function() open_url(dest) end)
+  return ''
 end
 
 -- Repo root for the fallback (nil outside a repo). Impure: shells to git.
@@ -121,8 +142,7 @@ function M.open()
     -- Confirm the handoff: a URL leaves nvim silently, so a dead
     -- browser/open association would otherwise read as "gx does
     -- nothing".
-    vim.notify('Opening ' .. target.url, vim.log.levels.INFO)
-    vim.ui.open(target.url)
+    open_url(target.url)
     return
   end
   if vim.fn.filereadable(target.file) ~= 1 and vim.fn.isdirectory(target.file) ~= 1 then

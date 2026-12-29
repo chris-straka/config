@@ -76,6 +76,19 @@ map(
   { noremap = true, silent = true, desc = 'Open link under cursor' }
 )
 
+-- Ghostty's mouse reports lose the Command bit. Read the local Mac's
+-- modifier flags once per press, leaving ordinary clicks and drags alone.
+if jit and jit.os == 'OSX' and vim.env.TERM_PROGRAM == 'ghostty' and not vim.env.SSH_CONNECTION then
+  local ffi = require('ffi')
+  ffi.cdef('uint64_t CGEventSourceFlagsState(int32_t stateID);')
+  local cg = ffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
+  local session, command = 0, 0x100000 -- kCGEventSourceStateCombinedSessionState, kCGEventFlagMaskCommand
+  map({ 'n', 'i', 'x' }, '<LeftMouse>', function()
+    if bit.band(cg.CGEventSourceFlagsState(session), command) == 0 then return '<LeftMouse>' end
+    return require('config.openlink').cmd_click(vim.fn.getmousepos())
+  end, { expr = true, silent = true, desc = 'Cmd-click to open web link' })
+end
+
 -- Right-click menu without the hover fight: parking on the popup
 -- would otherwise schedule hover docs, whose float lands on the menu
 -- and dismisses it. Hold hover briefly, keep click-to-position, then

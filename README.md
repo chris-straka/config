@@ -36,6 +36,7 @@ formatting rules.
 
 | In Normal mode | Action |
 | --- | --- |
+| `gx` / ⌘-click | Open a web link in the default browser. `gx` also opens local file links in Neovim. |
 | `Ctrl+R` / `Space fp` | Switch projects, recent first |
 | `Space fc` | Review changed files with a diff preview |
 | `Space gp` / `Space gb` | Preview the current hunk / toggle line blame |
