@@ -9,15 +9,18 @@
 -- the code shifts by the difference only.
 local M = {}
 
--- Use the same target at startup, after tree toggles and for tree sizing.
--- At 153 columns this leaves eight columns of padding on each side.
-M.center_width = vim.g.center_width or 136
+-- Keep code at its usual width. A problem statement gets about 100
+-- characters of text after line numbers, signs and window separators.
+M.center_width = vim.g.center_width or 120
+local STATEMENT_WIDTH = math.min(108, M.center_width)
+local STATEMENT = '*/Algs/leetcode/*/README.md'
+local statement_path = vim.regex(vim.fn.glob2regpat(STATEMENT))
 
 local BASE = 40
--- Drop pads of five columns or less on narrower screens. Enforced
+-- Drop pads of ten columns or less on narrower screens. Enforced
 -- here instead of in its config, because the sliver of gutter left
 -- beside the tree must stay, however thin, for the code to stay put.
-local MIN_PAD = 5
+local MIN_PAD = 10
 
 local widths = {} ---@type table<string, integer>
 
@@ -59,7 +62,7 @@ local function project()
 end
 
 -- Width of one gutter with the tree closed.
-local function gutter() return math.floor((vim.o.columns - M.center_width) / 2) end
+local function gutter(width) return math.floor((vim.o.columns - (width or M.center_width)) / 2) end
 
 -- Growth stops where the gutter ends, or at 60 on smaller screens, so
 -- one very long generated name cannot push the code around.
@@ -101,10 +104,9 @@ local function on_rendered(data)
   end)
 end
 
--- Pad width beside an open tree, or nil when the plugin's own math
--- should decide: tree closed, code split into columns, or another
--- sidebar open.
-local function pad_beside_tree(side, state)
+-- Adjust a single editor column for a problem statement or an open tree.
+-- Leave other layouts and manual width changes to the plugin.
+local function single_pad(side, state)
   local tree
   for name, int in pairs(state:get_integrations()) do
     if int.id ~= nil then
@@ -112,14 +114,18 @@ local function pad_beside_tree(side, state)
       tree = int.id
     end
   end
-  if not tree then return nil end
-  local columns = state:get_columns() - 1
+  local columns = state:get_columns() - (tree and 1 or 0)
   for _, s in ipairs({ 'left', 'right' }) do
     if state:is_side_enabled_and_valid(s) then columns = columns - 1 end
   end
   if columns ~= 1 then return nil end
-  local g = gutter()
+  local win = state:get_side_id('curr')
+  local file = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
+  local reading = statement_path:match_str(file) ~= nil
+  if not tree and not reading then return nil end
+  local g = gutter(reading and STATEMENT_WIDTH or M.center_width)
   if g <= MIN_PAD then return 0 end
+  if not tree then return g end
   -- Left to right: pad | tree | code | pad, one separator each.
   local left = g - vim.api.nvim_win_get_width(tree) - 1
   if side == 'left' then return math.max(left, 0) end
@@ -141,12 +147,26 @@ function M.setup_pads()
   local orig = ui.get_side_width
   ui.get_side_width = function(side)
     if state:is_side_enabled(side) then
-      local ok, pad = pcall(pad_beside_tree, side, state)
+      local ok, pad = pcall(single_pad, side, state)
       if ok and pad then return pad end
     end
     local width = orig(side)
     return width > MIN_PAD and width or 0
   end
+
+  -- Switching files in the same window doesn't fire the plugin's WinEnter.
+  -- Recompute after the new buffer has replaced the old one.
+  vim.api.nvim_create_autocmd({ 'BufWinEnter', 'BufWinLeave' }, {
+    group = vim.api.nvim_create_augroup('AlgsStatementWidth', { clear = true }),
+    pattern = STATEMENT,
+    callback = function()
+      vim.schedule(function()
+        if state.enabled and state:is_active_tab_registered() then
+          require('no-neck-pain.main').init('algs:statement')
+        end
+      end)
+    end,
+  })
 end
 
 return M
