@@ -35,6 +35,7 @@ function M.hold(ms) M.hold_until = vim.uv.now() + ms end
 
 -- Dismiss the float and cancel a pending request. Safe to call anytime.
 function M.close()
+  last_key = nil
   if timer ~= nil then
     timer:stop()
     timer:close()
@@ -131,13 +132,11 @@ function M.on_mouse_move()
   local mouse = M._mousepos()
   if mouse.winid == 0 or mouse.line == 0 or mouse.column == 0 then
     M.close()
-    last_key = nil
     return 'no-window'
   end
   local ok, valid = pcall(vim.api.nvim_win_is_valid, mouse.winid)
   if not ok or not valid then
     M.close()
-    last_key = nil
     return 'bad-window'
   end
   -- Hovering a float (e.g. the docs themselves): leave it alone so the
@@ -147,20 +146,18 @@ function M.on_mouse_move()
   -- Tree, terminals, prompts and friends never get hover docs.
   if vim.bo[bufnr].buftype ~= '' then
     M.close()
-    last_key = nil
     return 'special-buffer'
   end
   local text = vim.api.nvim_buf_get_lines(bufnr, mouse.line - 1, mouse.line, false)[1] or ''
   local word = word_at(text, mouse.column)
   if word == '' then
     M.close()
-    last_key = nil
     return 'no-symbol'
   end
   local key = bufnr .. ':' .. mouse.line .. ':' .. word
   if key == last_key then return 'same-word' end
-  last_key = key
   M.close()
+  last_key = key
   local clients = vim.lsp.get_clients({ bufnr = bufnr, method = 'textDocument/hover' })
   if #clients == 0 then
     last_key = nil

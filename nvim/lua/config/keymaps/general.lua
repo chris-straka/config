@@ -55,16 +55,6 @@ map('n', '<A-f>', 'w', { noremap = true, silent = true, desc = 'Word forward' })
 -- drops to Normal mode first.
 map('i', '<M-BS>', '<C-w>', { noremap = true, silent = true, desc = 'Delete word backward' })
 
--- Mouse hover docs (VSCode tooltip): rest the mouse on a word in normal
--- mode and its LSP docs pop up anchored at the mouse. Needs mousemoveevent
--- (see options.lua). K is the keyboard equivalent.
-map(
-  'n',
-  '<MouseMove>',
-  function() require('config.mouse_hover').on_mouse_move() end,
-  { noremap = true, silent = true, desc = 'Hover docs under mouse' }
-)
-
 -- gx opens the thing under the cursor: a Markdown file link like
 -- [label](/abs/path:12) (or a bare path) opens in a new buffer at that
 -- line; a URL opens in the browser (cursor need only share its line).
@@ -76,18 +66,26 @@ map(
   { noremap = true, silent = true, desc = 'Open link under cursor' }
 )
 
--- Ghostty's mouse reports lose the Command bit. Read the local Mac's
--- modifier flags once per press, leaving ordinary clicks and drags alone.
+-- Ghostty's mouse reports lose the Command bit. Check the local Mac's
+-- modifier flags on clicks and while the pointer is over a web link.
+local command_down
 if jit and jit.os == 'OSX' and vim.env.TERM_PROGRAM == 'ghostty' and not vim.env.SSH_CONNECTION then
   local ffi = require('ffi')
   ffi.cdef('uint64_t CGEventSourceFlagsState(int32_t stateID);')
   local cg = ffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
   local session, command = 0, 0x100000 -- kCGEventSourceStateCombinedSessionState, kCGEventFlagMaskCommand
+  command_down = function() return bit.band(cg.CGEventSourceFlagsState(session), command) ~= 0 end
   map({ 'n', 'i', 'x' }, '<LeftMouse>', function()
-    if bit.band(cg.CGEventSourceFlagsState(session), command) == 0 then return '<LeftMouse>' end
+    if not command_down() then return '<LeftMouse>' end
     return require('config.openlink').cmd_click(vim.fn.getmousepos())
   end, { expr = true, silent = true, desc = 'Cmd-click to open web link' })
 end
+
+-- Keep normal-mode LSP tooltips unless Command is highlighting a link.
+map(command_down and { 'n', 'i', 'x' } or 'n', '<MouseMove>', function()
+  if command_down and require('config.link_hover').move(vim.fn.getmousepos(), command_down) then return end
+  if vim.fn.mode() == 'n' then require('config.mouse_hover').on_mouse_move() end
+end, { silent = true, desc = 'Hover docs and Cmd-link underline' })
 
 -- Right-click menu without the hover fight: parking on the popup
 -- would otherwise schedule hover docs, whose float lands on the menu

@@ -53,8 +53,8 @@ function M.line_url(line)
   return { url = url }
 end
 
--- Only the destination at this byte column. A click beside a link must
--- pass through to Neovim, even when gx would find a URL on the same line.
+-- Destination and inclusive byte range. Hover and clicks use this exact
+-- span, even when gx would find another URL elsewhere on the line.
 local function destination_at(line, col)
   if col < 1 or col > #line then return nil end
   -- Markdown links: [label](dest), dest may carry :line.
@@ -68,7 +68,7 @@ local function destination_at(line, col)
     else
       if ls <= col and col <= pe then
         local dest = line:sub(ps + 1, pe - 1)
-        return dest:match('^<(.*)>$') or dest
+        return dest:match('^<(.*)>$') or dest, ls, pe
       end
       pos = pe + 1
     end
@@ -85,7 +85,7 @@ local function destination_at(line, col)
   end
   local tok = line:sub(s, e):gsub('[%.,;:!?%)}]+$', '')
   if col >= s + #tok then return nil end
-  if tok:find('/', 1, true) or tok:match('%.[%w]+') then return tok end
+  if tok:find('/', 1, true) or tok:match('%.[%w]+') then return tok, s, s + #tok - 1 end
 end
 
 ---@param line string
@@ -105,15 +105,21 @@ local function open_url(url)
   vim.ui.open(url)
 end
 
--- Expression mapping. Read the clicked window without changing focus or
--- moving the cursor, then open outside the mapping's text lock.
-function M.cmd_click(mouse)
-  if mouse.winid == 0 or mouse.line == 0 then return '<LeftMouse>' end
+-- Read the window under the pointer without changing focus or the cursor.
+function M.web_at(mouse)
+  if mouse.winid == 0 or mouse.line == 0 then return end
   local win = vim.fn.getwininfo(mouse.winid)[1]
-  if not win or mouse.wincol <= win.textoff then return '<LeftMouse>' end
+  if not win or mouse.wincol <= win.textoff then return end
   local line = vim.api.nvim_buf_get_lines(win.bufnr, mouse.line - 1, mouse.line, false)[1] or ''
-  local dest = destination_at(line, mouse.column)
-  if not dest or not dest:match('^https?://') then return '<LeftMouse>' end
+  if not line:find('http', 1, true) then return end
+  local dest, first, last = destination_at(line, mouse.column)
+  if dest and dest:match('^https?://') then return dest, first, last end
+end
+
+-- Open outside the expression mapping's text lock.
+function M.cmd_click(mouse)
+  local dest = M.web_at(mouse)
+  if not dest then return '<LeftMouse>' end
   vim.schedule(function() open_url(dest) end)
   return ''
 end

@@ -66,6 +66,36 @@ check(
 )
 check('click leaves focus alone', vim.api.nvim_get_current_win() == active)
 
+-- Command can change without another mouse event. Check the actual
+-- window-local match, including its byte range and removal.
+local hover = require('config.link_hover')
+local held = false
+local function command_down() return held end
+local function move(row, col) hover.move({ winid = win, line = row, column = col, wincol = 12 }, command_down) end
+local function underline()
+  for _, match in ipairs(vim.fn.getmatches(win)) do
+    if match.group == 'Underlined' then return match.pos1 end
+  end
+end
+move(1, 28)
+check('plain hover has no underline', not underline())
+held = true
+check('press over still link', vim.wait(500, function() return vim.deep_equal(underline(), { 1, 1, #url }) end))
+check('hover stays in the pointed window', #vim.fn.getmatches(active) == 0 and vim.api.nvim_get_current_win() == active)
+held = false
+check('release over still link', vim.wait(500, function() return not underline() end))
+held = true
+move(2, 8)
+check('Markdown label and destination', vim.deep_equal(underline(), { 2, 5, #'[guide](https://example.com/x)' }))
+move(2, #links - 1)
+local start = links:find('https://example.org', 1, true)
+check('second link excludes final period', vim.deep_equal(underline(), { 2, start, #links - start }))
+move(2, 3)
+check('leaving the link clears the underline', not underline())
+move(1, 1)
+vim.api.nvim_exec_autocmds('FocusLost', { group = 'CmdLinkHover' })
+check('losing focus clears the underline', not underline())
+
 if failures > 0 then
   print(failures .. ' FAILURES')
   os.exit(1)
