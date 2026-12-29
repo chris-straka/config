@@ -2,8 +2,8 @@
 
 Backend of lua/config/live.lua (the Quokka.js idea for Python). Source comes
 in on stdin, so unsaved edits count; argv[1] is the buffer's path, argv[2] the
-time budget in seconds. A third argument, `auto`, means nobody asked for this
-run, so code that could do more than compute is skipped. The AST gets a recording call after each statement:
+time budget in seconds. A third argument, `auto`, says the run is inside
+live_readonly.sb, so refused operations are explained. The AST gets a recording call after each statement:
 
     seen[num] = i      ->  seen[num] = i; __live__(...)   shows `seen = {2: 0}`
     if x in seen:      ->  if __live_value__(..., x in seen):
@@ -15,6 +15,7 @@ Values are captured as text right away, since later lines may mutate them.
 # pyright: reportArgumentType=false, reportAssignmentType=false, reportAttributeAccessIssue=false
 import ast
 import builtins
+import errno
 import json
 import os
 import reprlib
@@ -22,34 +23,9 @@ import signal
 import sys
 import types
 
+PRINT = 1 << 20  # column for printed output: after any value on that line
 MAX_TEXT = 90
 FIRST, LAST = 3, 2
-
-
-# What an unrequested run may use. Anything else (os, subprocess, requests, a
-# sibling module...) could touch files or the network, so it waits for the key.
-SAFE_MODULES = set(
-    "__future__ _ds abc array bisect cmath collections copy dataclasses datetime decimal enum fractions "
-    "functools graphlib heapq itertools math numbers operator queue random re statistics string sys "
-    "textwrap threading time types typing".split()
-)
-UNSAFE_NAMES = {"open", "exec", "eval", "compile", "input", "breakpoint", "__import__", "__builtins__"}
-
-
-def unsafe(tree):
-    """The first thing in the code that does more than compute, or None."""
-    for node in ast.walk(tree):
-        names = []
-        if isinstance(node, ast.Import):
-            names = [alias.name for alias in node.names]
-        elif isinstance(node, ast.ImportFrom):
-            names = ["." if node.level else node.module or "."]
-        elif isinstance(node, ast.Name) and node.id in UNSAFE_NAMES:
-            return node.id
-        for name in names:
-            if name.split(".")[0] not in SAFE_MODULES:
-                return name
-    return None
 
 
 class Timeout(BaseException):
@@ -106,21 +82,22 @@ class Line:
             self.last.append(text)
             del self.last[:-LAST]
 
-    def text(self):
+    def chunks(self, kind):
+        """[text, kind] pieces, so the editor can dim everything but values."""
         kept = len(self.first) + len(self.last)
-        gap = ["…"] if kept < self.count else []
-        full = " → ".join(self.first + gap + self.last)
-        times = f"  ×{self.count}" if self.count > 1 else ""
-        if len(full) > MAX_TEXT and self.count > 1:
-            newest = (self.last or self.first)[-1]
-            full = f"{self.first[0]} → … → {newest}" if self.count > 2 else full
-            if len(full) > MAX_TEXT:
-                full = f"… → {newest}"
-        elif not gap:
-            times = ""
-        if len(full) > MAX_TEXT:
-            full = full[: MAX_TEXT - 1] + "…"
-        return self.label + full + times
+        parts = self.first + (["…"] if kept < self.count else []) + self.last
+        if self.count > 1 and len(" → ".join(parts)) > MAX_TEXT:
+            parts = [self.first[0], "…", parts[-1]] if self.count > 2 else parts
+            if len(" → ".join(parts)) > MAX_TEXT:
+                parts = ["…", parts[-1]]
+        out = [[self.label, "dim"]] if self.label else []
+        for n, part in enumerate(parts):
+            if n:
+                out.append([" → ", "dim"])
+            out.append([part if len(part) <= MAX_TEXT else part[: MAX_TEXT - 1] + "…", "dim" if part == "…" else kind])
+        if "…" in parts:
+            out.append([f"  ×{self.count}", "dim"])
+        return out
 
 
 values = {}
@@ -287,13 +264,13 @@ class Stdout:
         *done, rest = (self.pending.get(line, "") + text).split("\n")
         self.pending[line] = rest
         for item in done:
-            record(line, 1 << 20, item)
+            record(line, PRINT, item)
         return len(text)
 
     def finish(self):
         for line, rest in self.pending.items():
             if rest:
-                record(line, 1 << 20, rest)
+                record(line, PRINT, rest)
 
     def flush(self):
         pass
@@ -311,11 +288,39 @@ def error_line(error, path):
     return line
 
 
+def blocked(error):
+    """Did the read-only sandbox refuse this? EPERM, or no DNS (wrapped by urllib)."""
+    while error:
+        if isinstance(error, OSError) and (error.errno == errno.EPERM or isinstance(error, socket_error())):
+            return True
+        error = error.__cause__ or error.__context__
+    return False
+
+
+def socket_error():
+    module = sys.modules.get("_socket")
+    return module.gaierror if module else ()
+
+
+def watch_lines(path):
+    """Collect the lines that run. Each one reports once, then costs nothing."""
+    ran, mon = set(), getattr(sys, "monitoring", None)
+    if mon:
+
+        def hit(code, line):
+            if code.co_filename == path:
+                ran.add(line)
+            return mon.DISABLE
+
+        mon.use_tool_id(mon.COVERAGE_ID, "live")
+        mon.register_callback(mon.COVERAGE_ID, mon.events.LINE, hit)
+        mon.set_events(mon.COVERAGE_ID, mon.events.LINE)
+    return ran
+
+
 def run(source, path, budget, auto=False):
     try:
         tree = ast.parse(source, path)
-        if auto and (reason := unsafe(tree)):
-            return {"skip": reason}
         code = compile(ast.fix_missing_locations(Instrument().visit(tree)), path, "exec")
     except (SyntaxError, ValueError) as e:
         return {"syntax": True, "error": {"line": getattr(e, "lineno", None) or 1, "text": f"{type(e).__name__}: {e.args[0]}"}}
@@ -333,7 +338,7 @@ def run(source, path, budget, auto=False):
     def stop(*_):
         raise Timeout
 
-    error = None
+    error, refused, ran = None, False, watch_lines(path)
     signal.signal(signal.SIGALRM, stop)
     try:
         signal.setitimer(signal.ITIMER_REAL, budget)
@@ -342,22 +347,29 @@ def run(source, path, budget, auto=False):
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
     except Timeout as e:
-        error = {"line": error_line(e, path), "text": f"stopped after {budget:g}s (infinite loop?)"}
+        error = {"line": error_line(e, path), "text": f"stopped after {budget:g}s (slow, or an infinite loop?)"}
     except SystemExit:
         pass
     except BaseException as e:
-        detail = str(e)
+        detail, refused = str(e), auto and blocked(e)
         error = {"line": error_line(e, path), "text": type(e).__name__ + (f": {detail}" if detail else "")}
     out.finish()
 
     lines = {}
-    for (line, _), item in sorted(values.items()):
-        lines.setdefault(line, []).append(item.text())
-    return {"lines": [{"line": n, "text": " | ".join(t)} for n, t in lines.items()], "error": error}
+    for (line, col), item in sorted(values.items()):
+        chunks = lines.setdefault(line, [])
+        chunks += ([["   ", "dim"]] if chunks else []) + item.chunks("print" if col == PRINT else "value")
+    return {
+        "lines": [{"line": n, "chunks": c} for n, c in lines.items()],
+        "ran": sorted(ran),
+        "error": error,
+        "blocked": refused,
+    }
 
 
 def main():
     path, budget = os.path.abspath(sys.argv[1]), float(sys.argv[2])
+    os.setsid()  # own process group, so live.lua can clear up children too
     source = sys.stdin.buffer.read().decode()
     # Keep the real stdout for the report; anything a child process or C code
     # writes to fd 1 goes nowhere instead of corrupting the JSON.
@@ -365,6 +377,7 @@ def main():
     null = os.open(os.devnull, os.O_RDWR)
     os.dup2(null, 0)
     os.dup2(null, 1)
+    os.dup2(null, 2)  # else a background child holding stderr delays the result
     json.dump(run(source, path, budget, "auto" in sys.argv[3:]), report)
     report.flush()
     os._exit(0)  # never wait on threads the buffer started

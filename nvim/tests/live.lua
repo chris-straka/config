@@ -20,8 +20,10 @@ local buf = vim.api.nvim_get_current_buf()
 local function shown()
   local out = {}
   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, live.ns, 0, -1, { details = true })) do
-    local chunk = m[4].virt_text[1]
-    out[m[2] + 1] = (out[m[2] + 1] or '') .. vim.trim(chunk[1])
+    if m[4].virt_text then
+      local text = table.concat(vim.tbl_map(function(c) return c[1] end, m[4].virt_text))
+      out[m[2] + 1] = (out[m[2] + 1] or '') .. vim.trim(text)
+    end
   end
   return out
 end
@@ -45,7 +47,7 @@ check('return value', got[5] == '{7: 0, 8: 1}', got)
 
 got = try('res = []\nres.append(4)\nres[9]', function(s) return s[3] ~= nil end)
 check('mutating call shows the receiver', got[2] == 'res = [4]', got)
-check('error on the failing line', got[3] == 'IndexError: list index out of range', got)
+check('error on the failing line', got[3] == '✗ IndexError: list index out of range', got)
 
 -- Reads cur.next after cur became None: must not raise in the user's code.
 got = try(
@@ -72,7 +74,7 @@ live.toggle()
 vim.wait(500, function() return false end)
 check('toggle off clears, late result ignored', next(shown()) == nil, shown())
 
--- Starting by itself: one-off files only, and only compute-only code.
+-- Starting by itself: one-off files only, in the read-only sandbox.
 local canary = dir .. '/canary'
 local function open(path, lines)
   vim.fn.mkdir(vim.fs.dirname(path), 'p')
@@ -94,13 +96,61 @@ live.auto(buf)
 settle()
 check('switched off stays off', next(shown()) == nil, shown())
 
-local touch = { 'from pathlib import Path', 'Path(' .. vim.inspect(canary) .. ').touch()', 'x = 1' }
-open(dir .. '/one/b.py', touch)
-settle()
-check('code that touches files is not auto-run', vim.uv.fs_stat(canary) == nil and next(shown()) == nil, shown())
+open(dir .. '/one/r.py', {
+  'import os, subprocess',
+  'names = sorted(os.listdir("."))',
+  'text = open("a.py").read()',
+  'out = subprocess.run(["ls", "a.py"], capture_output=True, text=True).stdout',
+})
+settle(function() return shown()[4] ~= nil end)
+check('one-off reads files on its own', (shown()[3] or ''):find('import math', 1, true) ~= nil, shown())
+check('one-off runs subprocesses on its own', shown()[4] == "'a.py\\n'", shown())
+
+local victim = vim.inspect(dir .. '/one/a.py')
+open(dir .. '/one/s.py', { 'import subprocess', 'code = subprocess.run(["rm", "-f", ' .. victim .. ']).returncode' })
+settle(function() return shown()[2] ~= nil end)
+check('subprocess cannot delete on its own', shown()[2] == '1' and vim.uv.fs_stat(dir .. '/one/a.py') ~= nil, shown())
+
+open(dir .. '/one/n.py', { 'import socket', 'socket.create_connection(("127.0.0.1", 9), 1)' })
+settle(function() return shown()[2] ~= nil end)
+check('network refused on its own', (shown()[2] or ''):find('runs it for real', 1, true) ~= nil, shown())
+
+open(dir .. '/one/b.py', { 'from pathlib import Path', 'Path(' .. vim.inspect(canary) .. ').touch()', 'x = 1' })
+settle(function() return shown()[2] ~= nil end)
+check('write refused, explained on its line', (shown()[2] or ''):find('runs it for real', 1, true) ~= nil, shown())
+check('nothing was written', vim.uv.fs_stat(canary) == nil)
 live.toggle()
 settle(function() return shown()[3] ~= nil end)
-check('one key press runs it anyway', shown()[3] == '1' and vim.uv.fs_stat(canary) ~= nil, shown())
+check('one key press runs it for real', shown()[3] == '1' and vim.uv.fs_stat(canary) ~= nil, shown())
+
+local pidfile = dir .. '/pid'
+open(dir .. '/one/k.py', {
+  'import subprocess',
+  'p = subprocess.Popen(["sleep", "60"])',
+  'open(' .. vim.inspect(pidfile) .. ', "w").write(str(p.pid))',
+})
+settle(function() return shown()[3] ~= nil end)
+live.toggle()
+settle(function() return vim.uv.fs_stat(pidfile) ~= nil and not (shown()[3] or '✗'):find('✗', 1, true) end)
+settle()
+local pid = vim.uv.fs_stat(pidfile) and tonumber(vim.fn.readfile(pidfile)[1])
+check('background children are cleared up', pid ~= nil and vim.uv.kill(pid, 0) ~= 0, pid)
+live.toggle()
+
+open(
+  dir .. '/one/c.py',
+  { 'def used(): return 1', 'def f(x):', '    if x:', '        return 1', '    return 2', 'f(0)', '1 / 0' }
+)
+settle(function() return shown()[7] ~= nil end)
+local gutter = {}
+for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, live.ns, 0, -1, { details = true })) do
+  if m[4].number_hl_group then gutter[m[2] + 1] = m[4].number_hl_group end
+end
+check(
+  'line numbers show ran, not run and failed',
+  gutter[5] == 'LiveRan' and gutter[4] == nil and gutter[7] == 'LiveFailed',
+  gutter
+)
 
 vim.fn.mkdir(dir .. '/proj', 'p')
 vim.fn.writefile({}, dir .. '/proj/pyproject.toml')

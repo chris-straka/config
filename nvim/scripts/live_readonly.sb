@@ -1,0 +1,12 @@
+; Live Python values that nobody asked for (lua/config/live.lua) run in here:
+; code may read and compute, and so may anything it starts. It cannot change
+; files, use the network, or reach other processes and apps.
+(version 1)
+(allow default)
+(deny file-write*)
+(allow file-write* (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))
+(deny network*)
+(deny mach-lookup)
+(deny appleevent-send)
+(deny signal)
+(allow signal (target same-sandbox))
