@@ -179,6 +179,14 @@ map(
   function() require('config.runner').run_file() end,
   { noremap = true, silent = true, desc = 'Run current file' }
 )
+-- Live values (Quokka.js for Python): each line shows what it produced,
+-- re-run as you type. Toggles per buffer (see config/live.lua).
+map(
+  'n',
+  '<leader>ol',
+  function() require('config.live').toggle() end,
+  { noremap = true, silent = true, desc = 'Live values (Python)' }
+)
 -- Option+K (Claude Code @-mention habit): types @file / @file#l1-l2
 -- into the visible floating terminal. No Ghostty change needed —
 -- left-Opt-as-Alt already delivers Option+K as <A-k>. From a visual
