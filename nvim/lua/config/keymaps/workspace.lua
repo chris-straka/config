@@ -180,7 +180,8 @@ map(
   { noremap = true, silent = true, desc = 'Run current file' }
 )
 -- Live values (Quokka.js for Python): each line shows what it produced,
--- re-run as you type. Toggles per buffer (see config/live.lua).
+-- re-run as you type. On by itself in one-off files; this key overrides
+-- that per buffer (see config/live.lua).
 map(
   'n',
   '<leader>ol',

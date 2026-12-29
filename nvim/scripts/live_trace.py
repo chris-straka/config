@@ -2,7 +2,8 @@
 
 Backend of lua/config/live.lua (the Quokka.js idea for Python). Source comes
 in on stdin, so unsaved edits count; argv[1] is the buffer's path, argv[2] the
-time budget in seconds. The AST gets a recording call after each statement:
+time budget in seconds. A third argument, `auto`, means nobody asked for this
+run, so code that could do more than compute is skipped. The AST gets a recording call after each statement:
 
     seen[num] = i      ->  seen[num] = i; __live__(...)   shows `seen = {2: 0}`
     if x in seen:      ->  if __live_value__(..., x in seen):
@@ -23,6 +24,32 @@ import types
 
 MAX_TEXT = 90
 FIRST, LAST = 3, 2
+
+
+# What an unrequested run may use. Anything else (os, subprocess, requests, a
+# sibling module...) could touch files or the network, so it waits for the key.
+SAFE_MODULES = set(
+    "__future__ _ds abc array bisect cmath collections copy dataclasses datetime decimal enum fractions "
+    "functools graphlib heapq itertools math numbers operator queue random re statistics string sys "
+    "textwrap threading time types typing".split()
+)
+UNSAFE_NAMES = {"open", "exec", "eval", "compile", "input", "breakpoint", "__import__", "__builtins__"}
+
+
+def unsafe(tree):
+    """The first thing in the code that does more than compute, or None."""
+    for node in ast.walk(tree):
+        names = []
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = ["." if node.level else node.module or "."]
+        elif isinstance(node, ast.Name) and node.id in UNSAFE_NAMES:
+            return node.id
+        for name in names:
+            if name.split(".")[0] not in SAFE_MODULES:
+                return name
+    return None
 
 
 class Timeout(BaseException):
@@ -284,9 +311,11 @@ def error_line(error, path):
     return line
 
 
-def run(source, path, budget):
+def run(source, path, budget, auto=False):
     try:
         tree = ast.parse(source, path)
+        if auto and (reason := unsafe(tree)):
+            return {"skip": reason}
         code = compile(ast.fix_missing_locations(Instrument().visit(tree)), path, "exec")
     except (SyntaxError, ValueError) as e:
         return {"syntax": True, "error": {"line": getattr(e, "lineno", None) or 1, "text": f"{type(e).__name__}: {e.args[0]}"}}
@@ -336,7 +365,7 @@ def main():
     null = os.open(os.devnull, os.O_RDWR)
     os.dup2(null, 0)
     os.dup2(null, 1)
-    json.dump(run(source, path, budget), report)
+    json.dump(run(source, path, budget, "auto" in sys.argv[3:]), report)
     report.flush()
     os._exit(0)  # never wait on threads the buffer started
 

@@ -72,6 +72,45 @@ live.toggle()
 vim.wait(500, function() return false end)
 check('toggle off clears, late result ignored', next(shown()) == nil, shown())
 
+-- Starting by itself: one-off files only, and only compute-only code.
+local canary = dir .. '/canary'
+local function open(path, lines)
+  vim.fn.mkdir(vim.fs.dirname(path), 'p')
+  vim.fn.writefile(lines, path)
+  vim.cmd('edit! ' .. vim.fn.fnameescape(path))
+  vim.bo.filetype = 'python'
+  buf = vim.api.nvim_get_current_buf()
+  live.auto(buf)
+end
+local function settle(done)
+  vim.wait(done and 5000 or 700, done or function() return false end, 20)
+end
+
+open(dir .. '/one/a.py', { 'import math', 'x = math.gcd(4, 6)' })
+settle(function() return shown()[2] ~= nil end)
+check('one-off starts by itself', shown()[2] == '2', shown())
+live.toggle()
+live.auto(buf)
+settle()
+check('switched off stays off', next(shown()) == nil, shown())
+
+local touch = { 'from pathlib import Path', 'Path(' .. vim.inspect(canary) .. ').touch()', 'x = 1' }
+open(dir .. '/one/b.py', touch)
+settle()
+check('code that touches files is not auto-run', vim.uv.fs_stat(canary) == nil and next(shown()) == nil, shown())
+live.toggle()
+settle(function() return shown()[3] ~= nil end)
+check('one key press runs it anyway', shown()[3] == '1' and vim.uv.fs_stat(canary) ~= nil, shown())
+
+vim.fn.mkdir(dir .. '/proj', 'p')
+vim.fn.writefile({}, dir .. '/proj/pyproject.toml')
+open(dir .. '/proj/src/d.py', { 'x = 1' })
+settle()
+check('project file stays off', next(shown()) == nil, shown())
+live.toggle()
+settle(function() return shown()[1] ~= nil end)
+check('project file can be switched on', shown()[1] == '1', shown())
+
 vim.fn.delete(dir, 'rf')
 print(failures == 0 and 'ALL PASS' or (failures .. ' FAILED'))
 os.exit(failures == 0 and 0 or 1)

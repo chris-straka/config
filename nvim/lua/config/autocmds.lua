@@ -31,6 +31,16 @@ autocmd('BufWritePre', {
   callback = function(args) require('conform').format({ bufnr = args.buf, lsp_fallback = true, timeout_ms = 1000 }) end,
 })
 
+-- One-off Python files show live values on their own (config/live.lua).
+autocmd({ 'FileType', 'BufEnter' }, {
+  group = vim.api.nvim_create_augroup('LivePythonAuto', { clear = true }),
+  callback = function(args)
+    if vim.bo[args.buf].filetype == 'python' and args.buf == vim.api.nvim_get_current_buf() then
+      require('config.live').auto(args.buf)
+    end
+  end,
+})
+
 -- Yank indicator in the statusline instead of a text highlight: record what
 -- was yanked; the lualine component in plugins/ui.lua shows it briefly.
 local yank_seq = 0
