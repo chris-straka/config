@@ -39,7 +39,6 @@
   "nvim.sfx_player": { "branch": "main", "commit": "360145045f759eaee6b28db77781f6b6b8fbd052" },
   "overseer.nvim": { "branch": "master", "commit": "7ce566643eab52317c8444ccb99e812da0f85b20" },
   "plenary.nvim": { "branch": "master", "commit": "74b06c6c75e4eeb3108ec01852001636d85a932b" },
-  "project.nvim": { "branch": "main", "commit": "521d7ccdb9b77537e86cea3a71c8f27c7898a2a6" },
   "rainbow_csv": { "branch": "master", "commit": "e6da045cd9e6b672a368750134d7f579f389e25f" },
   "render-markdown.nvim": { "branch": "main", "commit": "980585a14875971b375d7736e1ac35152834fce0" },
   "sniprun": { "branch": "master", "commit": "647995168a0682b359dfbf49bd3b0e8b9f2026dc" },

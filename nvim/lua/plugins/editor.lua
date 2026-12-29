@@ -23,7 +23,7 @@ return {
     end,
     config = function(_, opts)
       require('telescope').setup(opts)
-      pcall(require('telescope').load_extension, 'projects')
+      require('telescope').load_extension('projects')
     end,
   },
   {
@@ -148,6 +148,7 @@ return {
       require('mini.icons').mock_nvim_web_devicons()
       require('mini.pairs').setup() -- auto-closing brackets/quotes
       require('mini.bufremove').setup() -- buffer delete that keeps windows
+      require('config.projects').setup() -- mini.visits and tab-local project roots
     end,
   },
   -- NOTE: eager on purpose (no `cmd` key, so the setup's `lazy = false`
@@ -360,65 +361,6 @@ return {
       require('nvim-tree').setup(opts)
       require('config.tree').keep_windows_on_remove()
       require('config.tree_width').setup_tree()
-    end,
-  },
-  {
-    -- Maintained fork of the archived ahmedkhalf/project.nvim. The original
-    -- calls deprecated vim.lsp.buf_get_clients() on every file open.
-    -- Same 'projects' Telescope extension; setup module is now `project`.
-    'DrKJeff16/project.nvim',
-    event = 'VeryLazy',
-    -- This fork's default markers miss JS/TS projects (no package.json, and
-    -- ccez-keeps has no .git), so opening a project file never chdir'd and
-    -- terminals kept spawning in $HOME. tbl_deep_extend merges by index, so
-    -- the full list is repeated here with JS/TS extras appended.
-    opts = {
-      patterns = {
-        '.git',
-        '.github',
-        '_darcs',
-        '.hg',
-        '.bzr',
-        '.svn',
-        'Pipfile',
-        'pyproject.toml',
-        '.pre-commit-config.yaml',
-        '.pre-commit-config.yml',
-        '.csproj',
-        '.sln',
-        '.nvim.lua',
-        '.neoconf.json',
-        'neoconf.json',
-        '.stylua.toml',
-        'stylua.toml',
-        'package.json',
-        'tsconfig.json',
-        'bun.lock',
-        'bunfig.toml',
-        'go.mod',
-        'Cargo.toml',
-        'Makefile',
-      },
-      -- Per-tab cwd: each tab follows what you open in it, global cwd
-      -- stays out of the way (toggleterm reads the tab cwd).
-      scope_chdir = 'tab',
-      -- Enter lands ON the project: close + chdir (the same action as
-      -- Ctrl+W), no second picker. Stock Enter dives into find_files,
-      -- which is never what Ctrl+R is for — the tree follows the tab
-      -- cwd (sync_root_with_cwd above) and terminals via autochdir, so
-      -- the chdir alone opens the project. File finders stay on Ctrl+F /
-      -- Ctrl+B / Ctrl+S inside the picker. Dict tables deep-merge (unlike
-      -- the patterns list above), so the stock Ctrl+* maps survive.
-      telescope = {
-        mappings = {
-          i = { ['<CR>'] = 'change_cwd' },
-          n = { ['<CR>'] = 'change_cwd' },
-        },
-      },
-    },
-    config = function(_, opts)
-      require('project').setup(opts)
-      pcall(require('telescope').load_extension, 'projects')
     end,
   },
   { 'folke/todo-comments.nvim', event = 'VeryLazy', dependencies = { 'nvim-lua/plenary.nvim' }, opts = {} },

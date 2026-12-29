@@ -30,6 +30,7 @@ enters scrollback, and `i` resumes typing. Pipes and backslashes go to the shell
 
 | In Normal mode | Action |
 | --- | --- |
+| `Ctrl+R` / `Space fp` | Switch to a recent project |
 | `Space fc` | Review changed files with a diff preview |
 | `Space gp` / `Space gb` | Preview the current hunk / toggle line blame |
 | `Space gd` | Toggle a side-by-side diff |
@@ -51,3 +52,23 @@ notebook as JSON.
 Use `:Lazy check` for plugin updates and `:Mason` for editor tools.
 Keep google-java-format aligned with Ledger's Spotless version. Xcode
 provides SourceKit for Swift, and Kotlin starts in a project with a build file.
+
+## Shared project history
+
+Press `Ctrl+R` in Normal mode, type part of a project name or path, then
+press Enter. The tree, tab directory and new terminals follow your choice.
+Other Ghostty tabs keep their own directories and share the recent list.
+
+Inside the picker, `Ctrl+F` finds files, `Ctrl+B` browses, `Ctrl+S` searches
+text and `Ctrl+R` lists recent files in the selected project. `Ctrl+N`
+renames a label. `Ctrl+D` asks before removing the entry from the picker.
+Both actions leave the directory on disk alone.
+
+The local `:Telescope projects` extension uses mini.visits, sorted newest
+first. The first launch imports project.nvim's JSON and text histories
+without changing them. Each Neovim process appends its visits to
+`stdpath('state')/projects/visits.jsonl` on this Mac and reads new entries
+on focus and when opening the picker. There is no exit-time overwrite.
+
+Run `nvim --headless --noplugin -l ~/.config/nvim/tests/projects.lua`
+to test migration, concurrent updates and restart in isolated editors.

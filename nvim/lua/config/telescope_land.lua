@@ -70,8 +70,7 @@ function M.land_here(prompt_bufnr)
   local target = M.entry_dir(action_state.get_selected_entry())
   if strictly_inside(target, browsed) then dir = target end
   actions.close(prompt_bufnr)
-  -- Tab cwd matches project.nvim scope_chdir='tab'. One place owns the
-  -- move (tree.change_root also nudges the tree and the statusline).
+  -- Use the same tab, tree and statusline update as the project picker.
   require('config.tree').change_root(dir)
 end
 
