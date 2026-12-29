@@ -12,8 +12,6 @@ local M = {}
 -- The plugin sizes whole windows. For a single file, measure the actual
 -- text area, leaving the machine override as a cap on the total width.
 M.center_width = vim.g.center_width or 120
-local CODE_TEXT, PROSE_TEXT = 100, 90
-local prose = { markdown = true, mdx = true, text = true, rst = true, asciidoc = true, org = true }
 
 local BASE = 40
 -- Keep the plugin's usual minimum for other layouts. A single file may
@@ -118,13 +116,20 @@ local function single_pad(side, state)
   end
   if columns ~= 1 then return nil end
   local win = state:get_side_id('curr')
-  local bo = vim.bo[vim.api.nvim_win_get_buf(win)]
+  local buf = vim.api.nvim_win_get_buf(win)
+  local bo = vim.bo[buf]
   if bo.buftype ~= '' or bo.filetype == 'no-neck-pain' then return nil end
   if not tree and _G.NoNeckPain.config.width ~= M.center_width then return nil end
-  local text = prose[bo.filetype] and PROSE_TEXT or CODE_TEXT
+  -- Read the project's settings once for both pads and subsequent resizes.
+  local text = vim.b[buf].center_text_width
+  if not text then
+    text = require('config.formatters').text_width(buf)
+    vim.b[buf].center_text_width = text
+  end
   -- Account for line numbers, signs and both window separators. Put
   -- any odd column on the right so the text width stays exact.
-  local width = math.min(M.center_width, text + vim.fn.getwininfo(win)[1].textoff + 2)
+  local width = text + vim.fn.getwininfo(win)[1].textoff + 2
+  if vim.g.center_width then width = math.min(width, vim.g.center_width) end
   local left = gutter(width)
   local right = vim.o.columns - width - left
   if left <= 0 then return 0 end
@@ -158,10 +163,12 @@ function M.setup_pads()
 
   -- Switching files in the same window doesn't fire the plugin's WinEnter.
   -- Wait for filetype detection, and ignore floats, sidebars and stale events.
-  vim.api.nvim_create_autocmd({ 'BufWinEnter', 'FileType' }, {
+  vim.api.nvim_create_autocmd({ 'BufWinEnter', 'FileType', 'BufFilePost' }, {
     group = vim.api.nvim_create_augroup('CenteredFileWidth', { clear = true }),
     callback = function(event)
-      if vim.bo[event.buf].buftype ~= '' or not state.enabled then return end
+      if vim.bo[event.buf].buftype ~= '' then return end
+      vim.b[event.buf].center_text_width = nil
+      if not state.enabled then return end
       vim.schedule(function()
         if not state.enabled or not state:is_active_tab_registered() then return end
         local win = state:get_side_id('curr')

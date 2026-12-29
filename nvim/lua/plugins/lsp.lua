@@ -138,37 +138,10 @@ return {
     dependencies = { 'rafamadriz/friendly-snippets' },
     config = function() require('luasnip.loaders.from_vscode').lazy_load() end,
   },
-  -- formatting (replaces null-ls). This "formatters_by_ft" table IS the
-  -- conform config: filetype -> formatter list, used on save (see autocmds).
   {
     'stevearc/conform.nvim',
     event = 'BufWritePre',
-    opts = {
-      formatters_by_ft = {
-        lua = { 'stylua' },
-        python = { 'ruff_format' },
-        go = { 'gofumpt', 'gofmt', stop_after_first = true },
-        rust = { 'rustfmt' },
-        -- Java: google-java-format to match the Ledger repo's Spotless pin
-        -- (googleJavaFormat 1.28.0). Name uses hyphens: that is conform's
-        -- canonical formatter name, and underscores do NOT resolve (conform
-        -- then silently runs zero formatters and lsp_fallback hands Java to
-        -- jdtls instead). With this set, conform handles Java and the
-        -- lsp_fallback in the Shift+Alt+F map / format-on-save stays as
-        -- backup only. jdtls formatting is NOT used when this resolves.
-        java = { 'google-java-format' },
-        csharp = { 'csharpier' }, -- replaces the csharpier VS Code extension
-        sh = { 'shfmt' }, -- includes Bash scripts
-        bash = { 'shfmt' },
-        terraform = { 'terraform_fmt' }, -- ships with terraform itself
-        javascript = { 'prettierd', 'prettier', stop_after_first = true },
-        typescript = { 'prettierd', 'prettier', stop_after_first = true },
-        javascriptreact = { 'prettierd', 'prettier', stop_after_first = true },
-        typescriptreact = { 'prettierd', 'prettier', stop_after_first = true },
-        svelte = { 'prettierd', 'prettier', stop_after_first = true },
-        markdown = { 'prettierd', 'prettier', stop_after_first = true },
-      },
-    },
+    opts = { formatters_by_ft = require('config.formatters').by_ft },
   },
   -- linting (replaces null-ls diagnostics)
   {

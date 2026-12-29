@@ -28,11 +28,16 @@ opens a floating terminal for that project. Cmd+1 through Cmd+0 switch
 between jobs. `Ctrl+\` toggles the float. In a terminal, left Option+N
 enters scrollback, and `i` resumes typing. Pipes and backslashes go to the shell.
 
-With one editor pane, Neovim centers 100 columns of code or 90 columns of
-prose (Markdown, plain text, MDX, reStructuredText, AsciiDoc and Org).
-Line numbers and signs get their own space. Smaller windows use the
-available width. `Space z` toggles centering. Each project keeps its own
-formatting rules.
+With one editor pane, Neovim centers code at the formatter's target width.
+Python defaults to 88 columns, JS/TS and Svelte to 80, Rust to 100 and
+Lua to 120. Other code gets 100. Markdown, plain text, MDX, reStructuredText,
+AsciiDoc and Org keep a 90-column reading width.
+
+The gutters follow explicit widths in nearby Ruff, Prettier, rustfmt,
+StyLua and CSharpier configs. Neovim reads literal settings without running
+project code, so computed widths can fall back to the default. Line numbers
+and signs get their own space. Narrow windows use the available width.
+`Space z` toggles centering. This only changes the view.
 
 | In Normal mode | Action |
 | --- | --- |
