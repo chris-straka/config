@@ -30,7 +30,7 @@ enters scrollback, and `i` resumes typing. Pipes and backslashes go to the shell
 
 | In Normal mode | Action |
 | --- | --- |
-| `Ctrl+R` / `Space fp` | Switch to a recent project |
+| `Ctrl+R` / `Space fp` | Switch projects, recent first |
 | `Space fc` | Review changed files with a diff preview |
 | `Space gp` / `Space gb` | Preview the current hunk / toggle line blame |
 | `Space gd` | Toggle a side-by-side diff |
@@ -58,10 +58,20 @@ provides SourceKit for Swift, and Kotlin starts in a project with a build file.
 Press `Ctrl+R` in Normal mode, type part of a project name or path, then
 press Enter. The tree, tab directory and new terminals follow your choice.
 Other Ghostty tabs keep their own directories and share the recent list.
+If the current project is first, the previous recent project is highlighted
+so `Ctrl+R` then Enter switches back.
+
+Below recents, `[on disk]` marks other projects in `~/SWE` and `~/Games`.
+Typing searches both groups, with recent matches first. Opening or refreshing
+the picker checks for project markers such as `.git` and `Cargo.toml` in
+direct children and one level inside collections such as `Games/_blender`
+and `Games/_tools`. It skips hidden folders and stops at ordinary project
+roots. Only opening a project adds it to history.
 
 Inside the picker, `Ctrl+F` finds files, `Ctrl+B` browses, `Ctrl+S` searches
 text and `Ctrl+R` lists recent files in the selected project. `Ctrl+N`
-renames a label. `Ctrl+D` asks before removing the entry from the picker.
+renames a recent project. `Ctrl+D` asks before forgetting a recent project.
+If the folder is still discoverable, it returns to the `[on disk]` group.
 Both actions leave the directory on disk alone.
 
 The local `:Telescope projects` extension uses mini.visits, sorted newest
@@ -71,4 +81,4 @@ without changing them. Each Neovim process appends its visits to
 on focus and when opening the picker. There is no exit-time overwrite.
 
 Run `nvim --headless --noplugin -l ~/.config/nvim/tests/projects.lua`
-to test migration, concurrent updates and restart in isolated editors.
+to test migration, discovery, concurrent updates and restart in isolated editors.

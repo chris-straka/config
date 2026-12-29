@@ -35,6 +35,53 @@ local markers = {
   },
 }
 
+local marker_set = {}
+for _, name in ipairs(markers[1]) do
+  marker_set[name] = true
+end
+
+-- Check this directory alone. vim.fs.root would also match its parents.
+local function has_marker(dir)
+  for name in vim.fs.dir(dir) do
+    if marker_set[name] then return true end
+  end
+  return false
+end
+
+-- Only scan when the picker opens or refreshes. Look one level inside
+-- collections (including Games/_tools, which is itself a repository).
+local skip = { node_modules = true, target = true, build = true, dist = true, vendor = true }
+function M.list()
+  local rows, seen, others = history.list(), {}, {}
+  for _, row in ipairs(rows) do
+    row.recent = true
+    seen[row.path] = true
+  end
+  local function scan(dir, groups)
+    for name, kind in vim.fs.dir(dir) do
+      if kind == 'directory' and name:sub(1, 1) ~= '.' and not skip[name] then
+        local path = dir .. '/' .. name
+        local project = has_marker(path)
+        if project and not seen[path] then
+          seen[path] = true
+          table.insert(others, { path = path, name = name, recent = false })
+        end
+        if groups and (not project or name == '_tools') then scan(path, false) end
+      end
+    end
+  end
+  for _, root in ipairs({ 'SWE', 'Games' }) do
+    local dir = vim.uv.fs_realpath(vim.env.HOME .. '/' .. root)
+    if dir then scan(dir, true) end
+  end
+  table.sort(others, function(a, b)
+    local x, y = a.name:lower(), b.name:lower()
+    if x == y then return a.path < b.path end
+    return x < y
+  end)
+  return vim.list_extend(rows, others)
+end
+
 local function remember(dir)
   local path = vim.uv.fs_realpath(dir)
   if not path or path == vim.t.last_project then return end
@@ -83,7 +130,8 @@ function M.switch(path)
     vim.notify('Project directory unavailable: ' .. path, vim.log.levels.WARN)
     return false
   end
-  vim.t.project_pending = nil
+  -- Explicitly choosing the same directory also restores a forgotten entry.
+  vim.t.project_pending, vim.t.last_project = nil, nil
   require('config.tree').change_root(path)
   remember(path)
   return true

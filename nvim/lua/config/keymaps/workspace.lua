@@ -111,11 +111,10 @@ map(
   function() require('telescope.builtin').grep_string() end,
   { noremap = true, silent = true, desc = 'Search word under cursor' }
 )
--- Ctrl+R: recent projects picker (VSCode Ctrl+R).
+-- Ctrl+R opens recent projects first, then other SWE and Games projects.
 -- This takes over Vim's built-in redo on Ctrl+R; redo lives on Cmd+Shift+Z.
--- Enter changes the tab and tree root. The local Telescope extension
--- gets the shared history from config.projects on each open.
-map('n', '<C-r>', '<cmd>Telescope projects<cr>', { noremap = true, silent = true, desc = 'Recent projects' })
+-- Enter changes the tab and tree root.
+map('n', '<C-r>', '<cmd>Telescope projects<cr>', { noremap = true, silent = true, desc = 'Projects (recent first)' })
 -- Shift+Cmd+R: LSP rename for the symbol under the cursor (VSCode F2):
 -- semantic, cross-file via the language server. Recent files moved to
 -- <leader>fr.
