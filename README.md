@@ -28,6 +28,12 @@ opens a floating terminal for that project. Cmd+1 through Cmd+0 switch
 between jobs. `Ctrl+\` toggles the float. In a terminal, left Option+N
 enters scrollback, and `i` resumes typing. Pipes and backslashes go to the shell.
 
+With one editor pane, Neovim centers 100 columns of code or 90 columns of
+prose (Markdown, plain text, MDX, reStructuredText, AsciiDoc and Org).
+Line numbers and signs get their own space. Smaller windows use the
+available width. `Space z` toggles centering. Each project keeps its own
+formatting rules.
+
 | In Normal mode | Action |
 | --- | --- |
 | `Ctrl+R` / `Space fp` | Switch projects, recent first |

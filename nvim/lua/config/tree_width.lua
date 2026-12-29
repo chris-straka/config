@@ -9,16 +9,15 @@
 -- the code shifts by the difference only.
 local M = {}
 
--- Keep code at its usual width. Measure problem statements in text columns.
+-- The plugin sizes whole windows. For a single file, measure the actual
+-- text area, leaving the machine override as a cap on the total width.
 M.center_width = vim.g.center_width or 120
-local STATEMENT_TEXT = 90
-local STATEMENT = '*/Algs/leetcode/*/README.md'
-local statement_path = vim.regex(vim.fn.glob2regpat(STATEMENT))
+local CODE_TEXT, PROSE_TEXT = 100, 90
+local prose = { markdown = true, mdx = true, text = true, rst = true, asciidoc = true, org = true }
 
 local BASE = 40
--- Drop code pads of ten columns or less on narrower screens. Enforced
--- here instead of in its config, because the sliver of gutter left
--- beside the tree must stay, however thin, for the code to stay put.
+-- Keep the plugin's usual minimum for other layouts. A single file may
+-- need a thinner pad, especially beside the tree.
 local MIN_PAD = 10
 
 local widths = {} ---@type table<string, integer>
@@ -103,7 +102,7 @@ local function on_rendered(data)
   end)
 end
 
--- Adjust a single editor column for a problem statement or an open tree.
+-- Adjust a single editor column for the file type and any open tree.
 -- Leave other layouts and manual width changes to the plugin.
 local function single_pad(side, state)
   local tree
@@ -119,25 +118,22 @@ local function single_pad(side, state)
   end
   if columns ~= 1 then return nil end
   local win = state:get_side_id('curr')
-  local file = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
-  local reading = statement_path:match_str(file) ~= nil
-  if not tree and not reading then return nil end
-  local width = M.center_width
-  if reading then
-    -- Account for the number/sign columns and both window separators.
-    width = math.min(width, STATEMENT_TEXT + vim.fn.getwininfo(win)[1].textoff + 2)
-  end
+  local bo = vim.bo[vim.api.nvim_win_get_buf(win)]
+  if bo.buftype ~= '' or bo.filetype == 'no-neck-pain' then return nil end
+  if not tree and _G.NoNeckPain.config.width ~= M.center_width then return nil end
+  local text = prose[bo.filetype] and PROSE_TEXT or CODE_TEXT
+  -- Account for line numbers, signs and both window separators. Put
+  -- any odd column on the right so the text width stays exact.
+  local width = math.min(M.center_width, text + vim.fn.getwininfo(win)[1].textoff + 2)
   local left = gutter(width)
-  -- Put any odd column on the right so the statement stays at 90.
-  local right = reading and vim.o.columns - width - left or left
-  local minimum = reading and 0 or MIN_PAD
-  if left <= minimum then return 0 end
+  local right = vim.o.columns - width - left
+  if left <= 0 then return 0 end
   if not tree then return side == 'left' and left or right end
   -- Left to right: pad | tree | code | pad, one separator each.
   left = left - vim.api.nvim_win_get_width(tree) - 1
   if side == 'left' then return math.max(left, 0) end
   if left < 0 then right = right + left + 1 end
-  return right > minimum and right or 0
+  return math.max(right, 0)
 end
 
 -- Wire both halves up. Pokes no-neck-pain internals like nnp_guard does:
@@ -161,15 +157,16 @@ function M.setup_pads()
   end
 
   -- Switching files in the same window doesn't fire the plugin's WinEnter.
-  -- Recompute after the new buffer has replaced the old one.
-  vim.api.nvim_create_autocmd({ 'BufWinEnter', 'BufWinLeave' }, {
-    group = vim.api.nvim_create_augroup('AlgsStatementWidth', { clear = true }),
-    pattern = STATEMENT,
-    callback = function()
+  -- Wait for filetype detection, and ignore floats, sidebars and stale events.
+  vim.api.nvim_create_autocmd({ 'BufWinEnter', 'FileType' }, {
+    group = vim.api.nvim_create_augroup('CenteredFileWidth', { clear = true }),
+    callback = function(event)
+      if vim.bo[event.buf].buftype ~= '' or not state.enabled then return end
       vim.schedule(function()
-        if state.enabled and state:is_active_tab_registered() then
-          require('no-neck-pain.main').init('algs:statement')
-        end
+        if not state.enabled or not state:is_active_tab_registered() then return end
+        local win = state:get_side_id('curr')
+        if not win or not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= event.buf then return end
+        require('no-neck-pain.main').init('file-width')
       end)
     end,
   })
