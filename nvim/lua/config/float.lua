@@ -1,9 +1,19 @@
 -- Floating-terminal zoom (Alt-,/./-/= and Alt+[/]): resize the current
 -- float and park it high. No-op on non-floats. Remembers the zoom as the
 -- new default: toggleterm's persist_size covers splits only, so floats
--- would otherwise reopen at 80% every time (the float_opts functions in
+-- would otherwise reopen at the default every time (the float_opts functions in
 -- plugins/editor.lua read this back).
 local M = {}
+
+-- Reading width: matches the 90 text columns Markdown files get, since
+-- long terminal lines are hard to track. Narrow screens get 80% minus 10.
+local READ_WIDTH = 90
+
+---@return integer
+function M.default_width()
+  local fit = math.min(READ_WIDTH, math.floor(vim.o.columns * 0.8) - 10)
+  return math.max(60, math.min(vim.o.columns - 4, fit))
+end
 
 ---@param dw integer width delta (columns, negative shrinks)
 ---@param dh integer height delta (rows, negative shrinks)

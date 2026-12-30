@@ -187,7 +187,7 @@ function M.enforce_float(bufnr)
   for _, win in ipairs(doomed) do
     if vim.api.nvim_win_is_valid(win) then pcall(vim.api.nvim_win_set_buf, win, scratch) end
   end
-  local width = math.max(60, math.min(vim.o.columns - 4, math.floor(vim.o.columns * 0.8) - 10))
+  local width = require('config.float').default_width()
   local height = math.max(10, math.min(vim.o.lines - 4, math.floor(vim.o.lines * 0.8)))
   vim.api.nvim_open_win(bufnr, true, {
     relative = 'editor',

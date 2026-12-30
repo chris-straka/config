@@ -180,14 +180,15 @@ return {
       direction = 'float',
       float_opts = {
         border = 'curved',
-        -- Default 80% of the screen minus two Alt+[ narrow steps (5 cols
-        -- each), parked high (easier to read than bottom-anchored), or the
+        -- Default to a readable line length (default_width() in
+        -- config/float.lua), parked high (easier to read than
+        -- bottom-anchored), or the
         -- remembered Alt-,/. zoom (see resize() in config/float.lua):
         -- toggleterm's persist_size covers splits
         -- only, so floats need this to keep their size.
         width = function()
           local s = vim.g.toggleterm_float_size
-          local w = (type(s) == 'table' and s.width) or (math.floor(vim.o.columns * 0.8) - 10)
+          local w = (type(s) == 'table' and s.width) or require('config.float').default_width()
           return math.max(60, math.min(vim.o.columns - 4, w))
         end,
         height = function()

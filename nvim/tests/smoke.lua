@@ -1023,7 +1023,7 @@ end
 -- 12b. One cwd owner + instant statusline: the land helpers route through
 -- tree.change_root (no second tcd site), which refreshes lualine when it
 -- is already loaded and stays quiet when it is not. Default floats open
--- two Alt+[ narrow steps slimmer.
+-- at a readable width.
 do
   local land_src = read(nvim .. '/lua/config/telescope_land.lua')
   check(
@@ -1031,9 +1031,16 @@ do
     land_src:find('tcd', 1, true) == nil and land_src:find('change_root', 1, true) ~= nil
   )
   check(
-    'default float opens two narrow-steps slimmer',
-    read(nvim .. '/lua/plugins/editor.lua'):find('columns * 0.8) - 10', 1, true) ~= nil
+    'default float uses the reading width',
+    read(nvim .. '/lua/plugins/editor.lua'):find("require('config.float').default_width()", 1, true) ~= nil
   )
+  local columns = vim.o.columns
+  for screen, want in pairs({ [250] = 90, [153] = 90, [110] = 78, [80] = 60 }) do
+    vim.o.columns = screen
+    local got = require('config.float').default_width()
+    check('float width on a ' .. screen .. '-column screen', got == want)
+  end
+  vim.o.columns = columns
   local dir = vim.fn.tempname()
   vim.fn.mkdir(dir, 'p')
   dir = vim.fn.resolve(dir)
