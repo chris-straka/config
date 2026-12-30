@@ -67,8 +67,6 @@ map('t', '<D-]>', '<C-\\><C-n><cmd>lua require("config.terminal").cycle(1)<cr>',
 local toggle = '<cmd>ToggleTerm direction=float<cr>'
 map('n', '<leader>t', toggle, { silent = true, desc = 'Floating terminal' })
 map('n', '\\', toggle, { silent = true, desc = 'Floating terminal' })
--- Left Option+N enters scrollback. Press i to resume. Esc still reaches the job.
-map('t', '<A-n>', '<C-\\><C-n>', { silent = true, desc = 'Terminal to Normal mode' })
 -- Cmd+Delete in a terminal float deletes the shell line (macOS parity):
 -- Ghostty/kitty already deliver it as <D-BS> (CSI-u, see
 -- shared-keybinds.conf), and forwarding <C-u> types ^U into the shell,
@@ -78,14 +76,8 @@ map('t', '<D-BS>', '<C-u>', { noremap = true, silent = true, desc = 'Delete shel
 -- Same key in insert mode deletes back to the line start (macOS parity);
 -- unmapped, it typed `<D-BS>` into the buffer.
 map('i', '<D-BS>', '<C-u>', { noremap = true, silent = true, desc = 'Delete to line start' })
--- Cmd+C inside a terminal float copies the last visual selection in the
--- float (a just-released mouse drag over scrollback or TUI output) or
--- warns when there is nothing nvim-side to copy — see
--- config/clipboard.lua. A live drag takes the visual map instead; this
--- covers Terminal-Insert/Normal with no live selection, where the
--- forwarded Cmd+C used to fall through to the shell job and silently copy
--- nothing (stale clipboard, "half showed up" paste).
-map('t', '<D-c>', function() require('config.clipboard').copy_or_warn() end, {
+-- A mouse drag can select output while the keyboard stays on the shell.
+map('t', '<D-c>', function() require('config.terminal_input').copy() end, {
   noremap = true,
   silent = true,
   desc = 'Copy terminal selection',

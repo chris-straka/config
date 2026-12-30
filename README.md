@@ -25,8 +25,13 @@ Never versioned: `muse/auth.json` (live OAuth tokens), `*.lock`,
 
 Open a Ghostty tab per project with Shift+Cmd+T. Cmd+T inside Neovim
 opens a floating terminal for that project. Cmd+1 through Cmd+0 switch
-between jobs. `Ctrl+\` toggles the float. In a terminal, left Option+N
-enters scrollback, and `i` resumes typing. Pipes and backslashes go to the shell.
+between jobs. `Ctrl+\` shows or hides the same shell. The terminal stays
+ready to type. Scroll to read output or drag and press Cmd+C to copy.
+Typing or reopening the terminal returns to the prompt. Pipes and
+backslashes go to the shell.
+
+In Neovim's zsh terminals, `random`, `retry` and `fetch` switch the calling
+shell to `~/Algs` after success. Use `--no-open` to stay where you are.
 
 With one editor pane, Neovim centers code at the formatter's target width.
 Python defaults to 88 columns, JS/TS and Svelte to 80, Rust to 100 and

@@ -160,21 +160,12 @@ return {
     'akinsho/toggleterm.nvim',
     opts = {
       open_mapping = [[<c-\>]],
-      -- Follow mode: every terminal (re)opens in the current directory, so
-      -- Ctrl+R to a project first and the numbered terms land there too.
-      -- Tradeoff: reopening a shell cds its job; nothing stays pinned.
+      -- New shells follow the project. Reopening a shell always returns
+      -- to live input, even when it was hidden while reading scrollback.
       autochdir = true,
-      -- Always land in Terminal-Insert on open: persist_mode=false stops
-      -- toggleterm restoring the last mode, start_in_insert states the intent,
-      -- and on_open startinsert! is the belt-and-suspenders guarantee (the
-      -- plugin's own documented pattern) so Cmd+T always lands ready
-      -- to type, never in Terminal-Normal — unless the float was left
-      -- scrolled up, in which case scroll memory (see on_open/on_close in
-      -- config/terminal.lua) restores the view in Terminal-Normal instead.
       start_in_insert = true,
       persist_mode = false,
-      on_open = function(term) require('config.terminal').on_open(term) end,
-      on_close = function(term) require('config.terminal').on_close(term) end,
+      on_open = function() vim.cmd('startinsert!') end,
       auto_scroll = false,
       scrollback = 20000,
       direction = 'float',

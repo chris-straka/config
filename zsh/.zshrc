@@ -13,6 +13,22 @@ if [[ -d "$HOME/Algs/bin" && ":$PATH:" != *":$HOME/Algs/bin:"* ]]; then
   export PATH="$PATH:$HOME/Algs/bin"
 fi
 
+# Only the calling shell can change its own directory. Run first so a
+# relative retry path (or a bare retry) resolves from the original cwd.
+if [[ -n $NVIM && -d "$HOME/Algs/bin" ]]; then
+  _algs_practice() {
+    local tool=$1
+    shift
+    "$HOME/Algs/bin/$tool" "$@" || return $?
+    # Like the commands, honor the last --open or --no-open flag.
+    if (( ${argv[(I)--no-open]} > ${argv[(I)--open]} )); then return 0; fi
+    if [[ $PWD != "$HOME/Algs" ]]; then builtin cd -- "$HOME/Algs"; fi
+  }
+  random() { _algs_practice random "$@"; }
+  retry()  { _algs_practice retry "$@"; }
+  fetch()  { _algs_practice fetch "$@"; }
+fi
+
 # history: large, shared across sessions, no dupes
 HISTFILE="$HOME/.zsh_history"
 HISTSIZE=50000

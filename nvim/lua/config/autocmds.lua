@@ -138,12 +138,9 @@ autocmd({ 'InsertLeave', 'TextChanged', 'BufLeave', 'FocusLost' }, {
   end,
 })
 
--- Terminal scrollback stays put: the global scrolloff=999 keeps the cursor
--- centered, so any cursor nudge in a terminal (click back into the float
--- after Cmd-Tabbing away, a keypress on return) recenters the window and a
--- scrolled-up view is lost completely instead of shifting a line or two.
--- Terminals keep scrolloff=0 so history you scrolled to stays on screen;
--- files keep the centered cursor (pinned by the smoke test below).
+require('config.terminal_input').setup()
+
+-- Keep file centering out of the terminal and its scrollback.
 autocmd('TermOpen', {
   group = vim.api.nvim_create_augroup('TerminalScrolloff', { clear = true }),
   callback = function() vim.opt_local.scrolloff = 0 end,
@@ -314,13 +311,6 @@ autocmd({ 'TermOpen', 'TermClose', 'BufDelete', 'BufWipeout' }, {
     if args.event == 'BufDelete' or args.event == 'BufWipeout' then
       local ok, bt = pcall(function() return vim.bo[args.buf].buftype end)
       if not ok or bt ~= 'terminal' then return end
-    end
-    if args.event == 'TermClose' then
-      -- The shell exited: its scroll snapshot (see config/terminal.lua)
-      -- dies with it, so a reused id never reopens a fresh shell pinned
-      -- to dead history.
-      local ok, name = pcall(vim.api.nvim_buf_get_name, args.buf)
-      if ok then require('config.terminal').forget_buf(name) end
     end
     -- Re-evaluate the titlestring (folder – file – N terms) even when
     -- focus never leaves the file buffer. Self-assignment forces the

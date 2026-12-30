@@ -147,7 +147,7 @@ check('Alt+[ narrows float', vim.fn.maparg('<A-[>', 'n') ~= '' and vim.fn.maparg
 check('Alt+] widens float', vim.fn.maparg('<A-]>', 'n') ~= '' and vim.fn.maparg('<A-]>', 't') ~= '')
 check('pipe reaches the shell', vim.fn.maparg('|', 't') == '')
 check('backslash reaches the shell', vim.fn.maparg('\\', 't') == '')
-check('Alt+N drops terminal to Normal', vim.fn.maparg('<A-n>', 't') == '<C-\\><C-N>')
+check('Alt+N no longer exits terminal input', vim.fn.maparg('<A-n>', 't') == '')
 if vim.fn.has('nvim-0.13') == 1 then
   check('Space mc starts a multicursor change', vim.fn.maparg(' mc', 'n') == 'zq*gvc')
 end
