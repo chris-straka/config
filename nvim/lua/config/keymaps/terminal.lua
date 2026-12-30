@@ -62,11 +62,14 @@ map(
 map('t', '<D-[>', '<C-\\><C-n><cmd>lua require("config.terminal").cycle(-1)<cr>', opts)
 map('t', '<D-]>', '<C-\\><C-n><cmd>lua require("config.terminal").cycle(1)<cr>', opts)
 
--- Keep literal pipes and backslashes available to shell commands.
--- Ctrl+\ (ToggleTerm's own key) shows or hides the float in either mode.
+-- Ctrl+\ always toggles. A bare backslash toggles after a pause and
+-- reaches the shell immediately in the middle of typing.
 local toggle = '<cmd>ToggleTerm direction=float<cr>'
 map('n', '<leader>t', toggle, { silent = true, desc = 'Floating terminal' })
 map('n', '\\', toggle, { silent = true, desc = 'Floating terminal' })
+map('t', '\\', function()
+  return require('config.terminal_input').idle() and toggle or '\\'
+end, { expr = true, silent = true, desc = 'Hide idle terminal or type a backslash' })
 -- Cmd+Delete in a terminal float deletes the shell line (macOS parity):
 -- Ghostty/kitty already deliver it as <D-BS> (CSI-u, see
 -- shared-keybinds.conf), and forwarding <C-u> types ^U into the shell,

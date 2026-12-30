@@ -92,7 +92,7 @@ vim.api.nvim_create_autocmd('WinClosed', {
   end,
 })
 -- The text under a stationary pointer can change without a mouse event.
-vim.api.nvim_create_autocmd({ 'WinScrolled', 'BufWinEnter', 'TextChanged', 'TextChangedI' }, {
+vim.api.nvim_create_autocmd({ 'WinScrolled', 'BufWinEnter', 'TextChanged', 'TextChangedI', 'TextChangedT' }, {
   group = group,
   callback = function()
     if target then M.move(vim.fn.getmousepos(), target.command_down) end

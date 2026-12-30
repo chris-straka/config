@@ -20,6 +20,7 @@ local function test()
   lua(
     [[
     vim.o.columns, vim.o.lines, vim.o.mouse, vim.o.shell = 140, 36, 'a', '/bin/sh'
+    vim.o.mousemoveevent = true
     vim.opt.rtp:prepend(...)
     vim.opt.rtp:append(vim.fn.stdpath('data') .. '/lazy/toggleterm.nvim')
     local function copy(lines) vim.g.copied = lines end
@@ -30,12 +31,19 @@ local function test()
       if spec[1] == 'akinsho/toggleterm.nvim' then require('toggleterm').setup(spec.opts) end
     end
     require('config.keymaps.terminal')
+    _G.original_paste, _G.original_keys = vim.paste, vim.on_key()
     require('config.terminal_input').setup()
+    -- Exercise real mouse input without opening the desktop browser.
+    require('config.terminal_input').command_down = function() return vim.g.held end
+    vim.ui.open = function(url)
+      vim.g.opened = url
+      vim.g.open_count = (vim.g.open_count or 0) + 1
+    end
   ]],
     runtime
   )
   local editor = rpc('get_current_win')
-  input('<D-t>')
+  input([[\]])
   wait_for('new terminal takes input', function() return mode() == 't' end)
   local buf = rpc('get_current_buf')
   local function ready() return rpc('get_current_buf') == buf and mode() == 't' end
@@ -46,11 +54,54 @@ local function test()
     vim.wait(60)
     assert(ready(), 'lost terminal input after mouse ' .. action)
   end
-  input('i=0; while [ $i -lt 120 ]; do echo row-$i; i=$((i+1)); done<CR>')
+  input([[echo 'literal\path'<CR>]])
+  wait_for('fast backslash is literal', function()
+    return ready() and vim.tbl_contains(rpc('buf_get_lines', buf, 0, -1, false), [[literal\path]])
+  end)
+  input('echo saved-')
+  vim.wait(2100)
+  mouse('move', '', 2)
+  input([[\]])
+  wait_for('backslash after a pause hides the shell', function() return rpc('get_current_win') == editor end)
+  assert(lua('return vim.paste == _G.original_paste and vim.on_key() == _G.original_keys'), 'terminal hooks leaked')
+  input([[\]])
+  wait_for('bare backslash reopens the same shell', ready)
+  input('command<CR>')
+  wait_for('unfinished command survives the toggle', function()
+    return vim.tbl_contains(rpc('buf_get_lines', buf, 0, -1, false), 'saved-command')
+  end)
+  input('i=0; while [ $i -lt 120 ]; do echo row-$i https://example.org/r/$i; i=$((i+1)); done<CR>')
   wait_for('shell has scrollback', function() return rpc('buf_line_count', buf) >= 120 end)
+  local function test_link(count)
+    mouse('move', '', 19)
+    local function underline()
+      local match = lua([[
+        for _, m in ipairs(vim.fn.getmatches(vim.fn.getmousepos().winid)) do
+          if m.group == 'CmdLink' then return m.pos1 end
+        end
+      ]])
+      if type(match) == 'table' then return match end
+    end
+    lua('vim.g.held = true')
+    wait_for('Cmd underlines the web link under the pointer', function() return underline() ~= nil end)
+    local pos = underline()
+    local url = rpc('buf_get_lines', buf, pos[1] - 1, pos[1], false)[1]:match('https://example.org/r/%d+')
+    assert(url and lua('return vim.g.open_count or 0') == count - 1)
+    mouse('left', 'press', 19)
+    mouse('left', 'release', 19)
+    wait_for('click opens only the pointed URL once', function()
+      return lua('return vim.g.opened') == url and lua('return vim.g.open_count') == count
+    end)
+    lua('vim.g.held = false')
+    wait_for('releasing Cmd removes the underline', function() return not underline() end)
+    mouse('move', '', 2)
+  end
+  test_link(1)
   mouse('wheel', 'up', 3)
   wait_for('scrollback leaves the job focused', function() return views() == 2 and ready() end)
   mouse('wheel', 'up', 3)
+  test_link(2)
+  assert(views() == 2, 'Cmd-click lost scrollback')
   mouse('left', 'press', 1)
   mouse('left', 'drag', 4)
   mouse('left', 'release', 4)

@@ -3,6 +3,8 @@ local M = {}
 local api = vim.api
 local ns = api.nvim_create_namespace('TerminalInput')
 local history, anchor, tip
+local idle_ms = 2000
+local link_pressed = false
 local up, down = vim.keycode('<ScrollWheelUp>'), vim.keycode('<ScrollWheelDown>')
 local move, copy = vim.keycode('<MouseMove>'), vim.keycode('<D-c>')
 local clicks, drag, release = {}, {}, {}
@@ -20,15 +22,29 @@ end
 
 local function reset()
   clear_selection()
+  link_pressed = false
   local win = history
   history = nil
   if win and api.nvim_win_is_valid(win) then api.nvim_win_close(win, false) end
+end
+
+-- Track only a timestamp, separately for each shell. Looking at output
+-- or moving the mouse shouldn't count as typing.
+function M.idle()
+  if not vim.b.toggle_number then return false end
+  local last = vim.b.terminal_last_typed
+  return not last or vim.uv.now() - last >= idle_ms
+end
+
+local function note_input()
+  if api.nvim_get_mode().mode == 't' then vim.b.terminal_last_typed = vim.uv.now() end
 end
 
 -- Bracketed paste bypasses on_key. Leave Neovim's paste handling intact.
 local paste = vim.paste
 local function paste_input(lines, phase)
   if history or anchor then reset() end
+  note_input()
   return paste(lines, phase)
 end
 
@@ -104,6 +120,14 @@ end
 local wheel
 local function on_key(key, typed)
   wheel = key == up and -1 or key == down and 1 or nil
+  if key == move then
+    if M.command_down and api.nvim_get_mode().mode == 't' then
+      local mouse = vim.fn.getmousepos()
+      if mouse.winid ~= history and mouse.winid ~= api.nvim_get_current_win() then mouse = { winid = 0 } end
+      require('config.link_hover').move(mouse, M.command_down)
+    end
+    return
+  end
   if history and wheel then
     local target = vim.fn.getmousepos().winid
     if target == history or target == api.nvim_get_current_win() then
@@ -111,11 +135,28 @@ local function on_key(key, typed)
       return ''
     end
   end
-  if wheel or key == move then return end
+  if wheel then return end
   if clicks[key] then
+    link_pressed = false
+    -- Handle a Cmd-click before Neovim replays the press or forwards
+    -- it to a mouse-aware job. Leave ordinary clicks and drags alone.
+    if M.command_down and api.nvim_get_mode().mode == 't' and M.command_down() then
+      local mouse = vim.fn.getmousepos()
+      if mouse.winid == history or mouse.winid == api.nvim_get_current_win() then
+        if require('config.openlink').cmd_click(mouse) == '' then
+          link_pressed = true
+          return ''
+        end
+      end
+    end
     if api.nvim_get_mode().mode == 'nt' and vim.b.terminal_job_id then return select_click(clicks[key]) end
     return
   end
+  if link_pressed and (drag[key] or release[key]) then
+    if release[key] then link_pressed = false end
+    return ''
+  end
+  if typed ~= '' and not drag[key] and not release[key] then note_input() end
   if not anchor and not history then return end
   if key == 'i' and typed == '' and api.nvim_get_mode().mode == 'nt' then return end
   if drag[key] and anchor then
@@ -136,8 +177,18 @@ end
 
 function M.setup()
   local group = api.nvim_create_augroup('TerminalInput', { clear = true })
-  vim.on_key(on_key, ns)
-  vim.paste = paste_input
+  -- Keep these hooks out of file editing. TermLeave also fires during
+  -- mouse gestures, so detach only when we actually leave the window.
+  local active
+  api.nvim_create_autocmd('TermEnter', {
+    group = group,
+    callback = function(ev)
+      if not vim.b[ev.buf].terminal_job_id or active == ev.buf then return end
+      active = ev.buf
+      vim.on_key(on_key, ns)
+      if vim.paste == paste then vim.paste = paste_input end
+    end,
+  })
   api.nvim_create_autocmd('ModeChanged', {
     group = group,
     pattern = '*:nt',
@@ -158,7 +209,12 @@ function M.setup()
   api.nvim_create_autocmd({ 'WinLeave', 'TermClose', 'VimResized' }, {
     group = group,
     callback = function(ev)
-      if ev.event ~= 'TermClose' or ev.buf == api.nvim_get_current_buf() then reset() end
+      if ev.event == 'VimResized' then return reset() end
+      if ev.buf ~= active then return end
+      active, wheel = nil, nil
+      vim.on_key(nil, ns)
+      if vim.paste == paste_input then vim.paste = paste end
+      reset()
     end,
   })
 end

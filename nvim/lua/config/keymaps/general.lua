@@ -75,6 +75,7 @@ if jit and jit.os == 'OSX' and vim.env.TERM_PROGRAM == 'ghostty' and not vim.env
   local cg = ffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
   local session, command = 0, 0x100000 -- kCGEventSourceStateCombinedSessionState, kCGEventFlagMaskCommand
   command_down = function() return bit.band(cg.CGEventSourceFlagsState(session), command) ~= 0 end
+  require('config.terminal_input').command_down = command_down
   map({ 'n', 'i', 'x' }, '<LeftMouse>', function()
     if not command_down() then return '<LeftMouse>' end
     return require('config.openlink').cmd_click(vim.fn.getmousepos())

@@ -25,10 +25,17 @@ Never versioned: `muse/auth.json` (live OAuth tokens), `*.lock`,
 
 Open a Ghostty tab per project with Shift+Cmd+T. Cmd+T inside Neovim
 opens a floating terminal for that project. Cmd+1 through Cmd+0 switch
-between jobs. `Ctrl+\` shows or hides the same shell. The terminal stays
-ready to type. Scroll to read output or drag and press Cmd+C to copy.
-Typing or reopening the terminal returns to the prompt. Pipes and
-backslashes go to the shell.
+between jobs. `Ctrl+\` always shows or hides the same shell.
+
+In Normal mode, `\` opens the terminal. Inside the terminal, `\` hides it
+if you haven't typed yet or have paused for two seconds. While typing,
+it inserts a backslash immediately. In zsh, press Ctrl+V then `\` to
+insert a literal backslash after a pause. Pasted text goes through unchanged.
+
+Scroll to read output or drag and press Cmd+C to copy. In Ghostty,
+hold Command over a web link to underline it and click to open it in
+your browser. Typing or reopening the terminal returns to the prompt
+with any unfinished command intact.
 
 In Neovim's zsh terminals, `random`, `retry` and `fetch` switch the calling
 shell to `~/Algs` after success. Use `--no-open` to stay where you are.
