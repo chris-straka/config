@@ -222,6 +222,12 @@ return {
       -- Tree follows the working directory, so it always shows the
       -- current tab's project (one Ghostty tab = one project).
       sync_root_with_cwd = true,
+      -- At ~, background changes in Library make even a collapsed tree
+      -- watch thousands of directories. Stopping them blocks a project
+      -- switch on macOS. Keep the plugin's default ignore list as well.
+      filesystem_watchers = {
+        whitelist_dirs = function(path) return vim.fs.relpath(vim.env.HOME .. '/Library', path) == nil end,
+      },
       -- One fixed width per project, grown when a name does not fit and
       -- remembered (config/tree_width.lua).
       view = { width = function() return require('config.tree_width').width() end },

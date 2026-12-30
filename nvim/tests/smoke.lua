@@ -956,6 +956,18 @@ local kitty = read(home .. '/.config/kitty/kitty.conf')
 check('kitty Cmd+E reaches nvim', kitty:find('cmd+e send_text all \\e[101;9u', 1, true) ~= nil)
 check('kitty Shift+Cmd+E peeks', kitty:find('cmd+shift+e send_text all \\e[101;10u', 1, true) ~= nil)
 
+-- A change in macOS's Library must not make the idle home tree watch
+-- every container, even though project directories still update live.
+do
+  local tree = vim.iter(require('plugins.editor')):find(function(spec) return spec[1] == 'nvim-tree/nvim-tree.lua' end)
+  local watch = (tree.opts.filesystem_watchers or {}).whitelist_dirs or function() return true end
+  check('tree skips ~/Library', not watch(home .. '/Library'))
+  check('tree skips nested containers', not watch(home .. '/Library/Containers/example/Data'))
+  check('tree watches the home directory', watch(home))
+  check('tree watches exercise folders', watch(home .. '/Algs/leetcode/00253_meeting_rooms_ii'))
+  check('tree watches similarly named folders', watch(home .. '/LibraryProjects') and watch(home .. '/SWE/Library'))
+end
+
 -- 12. Cmd+O "land here": file_browser mappings cd the tab to the browsed
 -- or highlighted folder, close the picker, and move the tree too.
 local land = require('config.telescope_land')
