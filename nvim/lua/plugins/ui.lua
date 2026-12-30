@@ -49,6 +49,8 @@ return {
             'filename',
             path = 1,
             fmt = function(s)
+              local links = package.loaded['config.link_hover']
+              if links and links.preview then return links.statusline() end
               -- Terminal floats name their buffers zsh;#toggleterm#N: show
               -- the slot plus how many terminals exist (`term 2 / 3`,
               -- see config.terminal.label); lone terminals stay `term N`.

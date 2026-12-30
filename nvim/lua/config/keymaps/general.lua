@@ -67,7 +67,7 @@ map(
 )
 
 -- Ghostty's mouse reports lose the Command bit. Check the local Mac's
--- modifier flags on clicks and while the pointer is over a web link.
+-- modifier flags on clicks and while the pointer is over a link or symbol.
 local command_down
 if jit and jit.os == 'OSX' and vim.env.TERM_PROGRAM == 'ghostty' and not vim.env.SSH_CONNECTION then
   local ffi = require('ffi')
@@ -78,7 +78,7 @@ if jit and jit.os == 'OSX' and vim.env.TERM_PROGRAM == 'ghostty' and not vim.env
   map({ 'n', 'i', 'x' }, '<LeftMouse>', function()
     if not command_down() then return '<LeftMouse>' end
     return require('config.openlink').cmd_click(vim.fn.getmousepos())
-  end, { expr = true, silent = true, desc = 'Cmd-click to open web link' })
+  end, { expr = true, silent = true, desc = 'Cmd-click to open link or jump to definition' })
 end
 
 -- Keep normal-mode LSP tooltips unless Command is highlighting a link.

@@ -41,7 +41,8 @@ and signs get their own space. Narrow windows use the available width.
 
 | In Normal mode | Action |
 | --- | --- |
-| `gx` / ⌘-click | Open a web link in the default browser. Hold ⌘ to underline the link under the pointer. `gx` also opens local files. |
+| `gx` / ⌘-click | Open a web link in the default browser. `gx` also opens local files. |
+| `gd` / ⌘-click | Jump to a code symbol’s definition with the language server. |
 | `Ctrl+R` / `Space fp` | Switch projects, recent first |
 | `Space fc` | Review changed files with a diff preview |
 | `Space gp` / `Space gb` | Preview the current hunk / toggle line blame |
@@ -51,6 +52,10 @@ and signs get their own space. Narrow windows use the available width.
 | `Space mc` | Change whole-word matches in this buffer (Neovim 0.13+) |
 | `Space de` | Inspect a variable or selection in a float while paused in the debugger |
 | `Space rn` | Rename a symbol across files with the language server |
+
+In Ghostty on the Mac, hold ⌘ to underline links and code symbols in blue.
+Hover over a Markdown link label to see its URL in place of the filename
+in the status bar. Moving away restores the filename.
 
 For multiple cursors put the cursor on a word, press `Space mc` (built-in
 `zq*gvc`), type the replacement, then press Esc and Ctrl+L. One `u` undoes

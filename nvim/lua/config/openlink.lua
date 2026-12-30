@@ -68,7 +68,9 @@ local function destination_at(line, col)
     else
       if ls <= col and col <= pe then
         local dest = line:sub(ps + 1, pe - 1)
-        return dest:match('^<(.*)>$') or dest, ls, pe
+        dest = dest:match('^<(.*)>$') or dest
+        local label = line:sub(ls + 1, le - 1)
+        return dest, ls, pe, label ~= dest
       end
       pos = pe + 1
     end
@@ -105,22 +107,50 @@ local function open_url(url)
   vim.ui.open(url)
 end
 
--- Read the window under the pointer without changing focus or the cursor.
-function M.web_at(mouse)
+-- Check local syntax and attached clients only. Send a definition request
+-- on click, never for each word the mouse passes over.
+local function symbol_at(buf, line, row, col)
+  if vim.bo[buf].buftype ~= '' then return end
+  if not next(vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/definition' })) then return end
+  -- A keyword spanning this byte column, including non-ASCII identifiers.
+  local word, first, last = unpack(vim.fn.matchstrpos(line, [[\<\k*\%]] .. col .. [[c\k\+]]))
+  if word == '' or word:match('^%d') then return end
+  local ts = vim.treesitter
+  local captures = ts.get_captures and ts.get_captures(buf, { row - 1, col - 1 })
+    or ts.get_captures_at_pos(buf, row - 1, col - 1)
+  for _, item in ipairs(captures) do
+    local kind = item.capture:match('^[^.]+')
+    if kind == 'comment' or kind == 'string' or kind == 'keyword' then return end
+  end
+  return { first = first + 1, last = last }
+end
+
+-- Hover and click share the same byte range in the pointed window.
+-- A URL in code wins over the language server.
+function M.target_at(mouse)
   if mouse.winid == 0 or mouse.line == 0 then return end
   local win = vim.fn.getwininfo(mouse.winid)[1]
   if not win or mouse.wincol <= win.textoff then return end
   local line = vim.api.nvim_buf_get_lines(win.bufnr, mouse.line - 1, mouse.line, false)[1] or ''
-  if not line:find('http', 1, true) then return end
-  local dest, first, last = destination_at(line, mouse.column)
-  if dest and dest:match('^https?://') then return dest, first, last end
+  if mouse.column < 1 or mouse.column > #line then return end
+  if line:find('http', 1, true) then
+    local dest, first, last, labeled = destination_at(line, mouse.column)
+    if dest and dest:match('^https?://') then
+      return { url = dest, first = first, last = last, preview = labeled and dest or nil }
+    end
+  end
+  return symbol_at(win.bufnr, line, mouse.line, mouse.column)
 end
 
 -- Open outside the expression mapping's text lock.
 function M.cmd_click(mouse)
-  local dest = M.web_at(mouse)
-  if not dest then return '<LeftMouse>' end
-  vim.schedule(function() open_url(dest) end)
+  local target = M.target_at(mouse)
+  if not target then return '<LeftMouse>' end
+  if not target.url then
+    -- Let the native click position the cursor in the right split before gd.
+    return '<LeftMouse><Cmd>lua vim.lsp.buf.definition()<CR>'
+  end
+  vim.schedule(function() open_url(target.url) end)
   return ''
 end
 

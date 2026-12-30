@@ -69,32 +69,60 @@ check('click leaves focus alone', vim.api.nvim_get_current_win() == active)
 -- Command can change without another mouse event. Check the actual
 -- window-local match, including its byte range and removal.
 local hover = require('config.link_hover')
+local hl = vim.api.nvim_get_hl(0, { name = 'CmdLink', link = false })
+check('Catppuccin blue text and underline', hl.underline and hl.fg == 0x89b4fa and hl.sp == hl.fg)
 local held = false
 local function command_down() return held end
 local function move(row, col) hover.move({ winid = win, line = row, column = col, wincol = 12 }, command_down) end
 local function underline()
   for _, match in ipairs(vim.fn.getmatches(win)) do
-    if match.group == 'Underlined' then return match.pos1 end
+    if match.group == 'CmdLink' then return match.pos1 end
   end
 end
 move(1, 28)
-check('plain hover has no underline', not underline())
+check('bare link has no preview or ordinary underline', not underline() and not hover.statusline())
 held = true
 check('press over still link', vim.wait(500, function() return vim.deep_equal(underline(), { 1, 1, #url }) end))
 check('hover stays in the pointed window', #vim.fn.getmatches(active) == 0 and vim.api.nvim_get_current_win() == active)
 held = false
 check('release over still link', vim.wait(500, function() return not underline() end))
+move(2, 8)
+check('Markdown label previews without Command', hover.statusline() == 'https://example.com/x' and not underline())
 held = true
 move(2, 8)
 check('Markdown label and destination', vim.deep_equal(underline(), { 2, 5, #'[guide](https://example.com/x)' }))
 move(2, #links - 1)
 local start = links:find('https://example.org', 1, true)
 check('second link excludes final period', vim.deep_equal(underline(), { 2, start, #links - start }))
+check('bare link restores filename', not hover.statusline())
 move(2, 3)
 check('leaving the link clears the underline', not underline())
-move(1, 1)
+local buf = vim.api.nvim_win_get_buf(win)
+vim.api.nvim_buf_set_lines(buf, 3, -1, false, { '[label](https://e.test/%20%{1})', 'π = sum_values(42)' })
+move(4, 3)
+local status = vim.api.nvim_eval_statusline(hover.statusline(), { maxwidth = 80 })
+check('statusline treats URL as literal text', status.str == 'https://e.test/%20%{1}')
 vim.api.nvim_exec_autocmds('FocusLost', { group = 'CmdLinkHover' })
-check('losing focus clears the underline', not underline())
+check('losing focus clears underline and preview', not underline() and not hover.statusline())
+
+check('symbol without a language server passes through', click(5, 8) == '<LeftMouse>')
+local clients = vim.lsp.get_clients
+vim.lsp.get_clients = function(filter)
+  if filter.bufnr == buf and filter.method == 'textDocument/definition' then return { {} } end
+  return {}
+end
+move(5, 8)
+check('definition hover uses byte columns in the clicked split', vim.deep_equal(underline(), { 5, 6, 10 }))
+check(
+  'native click positions cursor before definition',
+  click(5, 8) == '<LeftMouse><Cmd>lua vim.lsp.buf.definition()<CR>'
+)
+check('punctuation and numbers pass through', click(5, 16) == '<LeftMouse>' and click(5, 17) == '<LeftMouse>')
+local web = openlink.target_at({ winid = win, line = 1, column = 28, wincol = 36 })
+check('web link takes priority over definitions', web and web.url == url)
+vim.lsp.get_clients = clients
+move(5, 8)
+check('no underline after language server detaches', not underline())
 
 if failures > 0 then
   print(failures .. ' FAILURES')
